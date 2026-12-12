@@ -1,13 +1,14 @@
-"""Modern cryptography modules using established libraries (DES, AES-GCM, RSA-OAEP, Hybrid, SHA-256, HMAC, OTP)."""
+"""Modern cryptography using standard and established libraries."""
 
-import datetime as dt
+import hashlib
+import hmac
 import os
 
 import pyotp
 from Crypto.Cipher import DES
 from Crypto.Util.Padding import pad, unpad
-from cryptography.exceptions import InvalidSignature, InvalidTag
-from cryptography.hazmat.primitives import hashes, hmac
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -20,17 +21,14 @@ def des_encrypt(plaintext, key):
     if len(key) != 8:
         raise ValueError("DES key must be 8 bytes (16 hex characters).")
     iv = os.urandom(8)
-    cipher = DES.new(key, DES.MODE_CBC, iv=iv)
-    ciphertext = cipher.encrypt(pad(plaintext.encode("utf-8"), 8))
+    ciphertext = DES.new(key, DES.MODE_CBC, iv=iv).encrypt(pad(plaintext.encode(), 8))
     return iv, ciphertext
 
 
 def des_decrypt(ciphertext, key, iv):
-    if len(key) != 8 or len(iv) != 8:
-        raise ValueError("DES key and IV must be 8 bytes each.")
     try:
-        cipher = DES.new(key, DES.MODE_CBC, iv=iv)
-        return unpad(cipher.decrypt(ciphertext), 8).decode("utf-8")
+        raw = DES.new(key, DES.MODE_CBC, iv=iv).decrypt(ciphertext)
+        return unpad(raw, 8).decode()
     except (ValueError, UnicodeDecodeError) as exc:
         raise ValueError("DES decryption failed.") from exc
 
@@ -44,62 +42,42 @@ def aes_generate_key(bits=256):
 def aes_gcm_encrypt(plaintext, key):
     if not plaintext:
         raise ValueError("Plaintext cannot be empty.")
-    if len(key) not in (16, 24, 32):
-        raise ValueError("AES key must be 16, 24, or 32 bytes (128, 192, or 256 bits).")
-    nonce = os.urandom(12)  # Always generate a fresh 96-bit nonce
-    ciphertext = AESGCM(key).encrypt(nonce, plaintext.encode("utf-8"), None)
-    return nonce, ciphertext
+    nonce = os.urandom(12)  # Fresh 96-bit nonce per encryption
+    return nonce, AESGCM(key).encrypt(nonce, plaintext.encode(), None)
 
 
 def aes_gcm_decrypt(ciphertext, key, nonce):
-    if len(key) not in (16, 24, 32):
-        raise ValueError("AES key must be 16, 24, or 32 bytes.")
-    if len(nonce) != 12:
-        raise ValueError("AES-GCM nonce must be 12 bytes.")
     try:
-        return AESGCM(key).decrypt(nonce, ciphertext, None).decode("utf-8")
-    except (InvalidTag, UnicodeDecodeError) as exc:
+        return AESGCM(key).decrypt(nonce, ciphertext, None).decode()
+    except (InvalidTag, ValueError, UnicodeDecodeError) as exc:
         raise ValueError("AES-GCM decryption failed: wrong key or modified ciphertext.") from exc
 
 
 # --- 3. RSA-OAEP & Hybrid Encryption ---
 
+_OAEP = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+
+
 def rsa_generate_keys(key_size=2048):
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=key_size)
-    return private_key, private_key.public_key()
-
-
-def _oaep():
-    return padding.OAEP(
-        mgf=padding.MGF1(algorithm=hashes.SHA256()),
-        algorithm=hashes.SHA256(),
-        label=None,
-    )
-
-
-def rsa_max_bytes(public_key):
-    return (public_key.key_size // 8) - 2 * 32 - 2
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=key_size)
+    return priv, priv.public_key()
 
 
 def rsa_encrypt(data_bytes, public_key):
-    if not data_bytes:
-        raise ValueError("Input cannot be empty.")
-    limit = rsa_max_bytes(public_key)
-    if len(data_bytes) > limit:
-        raise ValueError(f"Message too large for RSA-OAEP ({len(data_bytes)} > {limit} bytes). Use Hybrid Encryption.")
-    return public_key.encrypt(data_bytes, _oaep())
+    limit = (public_key.key_size // 8) - 2 * 32 - 2  # 190 bytes for 2048-bit + SHA-256
+    if not data_bytes or len(data_bytes) > limit:
+        raise ValueError(f"RSA input must be 1..{limit} bytes. Use Hybrid Encryption for larger data.")
+    return public_key.encrypt(data_bytes, _OAEP)
 
 
 def rsa_decrypt(ciphertext, private_key):
     try:
-        return private_key.decrypt(ciphertext, _oaep())
+        return private_key.decrypt(ciphertext, _OAEP)
     except ValueError as exc:
         raise ValueError("RSA decryption failed: wrong private key or invalid ciphertext.") from exc
 
 
 def hybrid_encrypt(plaintext, public_key, aes_bits=256):
-    if not plaintext:
-        raise ValueError("Plaintext cannot be empty.")
     aes_key = aes_generate_key(aes_bits)
     nonce, ciphertext = aes_gcm_encrypt(plaintext, aes_key)
     wrapped_key = rsa_encrypt(aes_key, public_key)
@@ -114,33 +92,19 @@ def hybrid_decrypt(wrapped_key, nonce, ciphertext, private_key):
 # --- 4. SHA-256 & HMAC ---
 
 def sha256_hex(text):
-    h = hashes.Hash(hashes.SHA256())
-    h.update(text.encode("utf-8"))
-    return h.finalize().hex()
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def hmac_sign(message, key):
     if not key:
         raise ValueError("HMAC key cannot be empty.")
-    h = hmac.HMAC(key, hashes.SHA256())
-    h.update(message.encode("utf-8"))
-    return h.finalize().hex()
+    return hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
 
 
 def hmac_verify(message, key, tag_hex):
     if not key:
         raise ValueError("HMAC key cannot be empty.")
-    try:
-        tag = bytes.fromhex(tag_hex.strip())
-    except ValueError as exc:
-        raise ValueError("Invalid hex tag.") from exc
-    h = hmac.HMAC(key, hashes.SHA256())
-    h.update(message.encode("utf-8"))
-    try:
-        h.verify(tag)
-        return True
-    except InvalidSignature:
-        return False
+    return hmac.compare_digest(hmac_sign(message, key), tag_hex.strip().lower())
 
 
 # --- 5. OTP (HOTP & TOTP) ---

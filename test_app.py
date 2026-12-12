@@ -1,4 +1,4 @@
-"""Simple pytest suite covering all algorithms and required failure cases."""
+"""Automated tests covering all algorithms and required failure cases."""
 
 import datetime as dt
 import os
@@ -38,22 +38,18 @@ from modern_crypto import (
 
 
 def test_classical_ciphers():
-    # Caesar (2 examples)
     assert caesar_decrypt(caesar_encrypt("Hello!", 3), 3) == "Hello!"
     assert caesar_decrypt(caesar_encrypt("Security", 10), 10) == "Security"
 
-    # Monoalphabetic (2 examples)
     key = "QWERTYUIOPASDFGHJKLZXCVBNM"
     assert mono_decrypt(mono_encrypt("Attack!", key), key) == "Attack!"
     assert mono_decrypt(mono_encrypt("Crypto 101", key), key) == "Crypto 101"
 
-    # Playfair (2 examples)
     ct1, _, _ = playfair_encrypt("BALLOON", "MONARCHY")
     assert playfair_decrypt(ct1, "MONARCHY") == "BALXLOON"
     ct2, _, _ = playfair_encrypt("JAZZ", "KEYWORD")
     assert playfair_decrypt(ct2, "KEYWORD") == "IAZXZX"
 
-    # Transposition (2 examples)
     ct3 = transposition_encrypt("WE ARE DISCOVERED", "ZEBRAS")
     assert transposition_decrypt(ct3, "ZEBRAS", strip_padding=True) == "WE ARE DISCOVERED"
     ct4 = transposition_encrypt("CRYPTOGRAPHY", "KEY1")
@@ -70,9 +66,9 @@ def test_des_and_aes_gcm():
     assert aes_gcm_decrypt(aes_ct, aes_key, nonce) == "AES Test"
 
     with pytest.raises(ValueError):
-        aes_gcm_decrypt(aes_ct, aes_generate_key(256), nonce)  # wrong key
+        aes_gcm_decrypt(aes_ct, aes_generate_key(256), nonce)
     with pytest.raises(ValueError):
-        aes_gcm_decrypt(bytes([aes_ct[0] ^ 1]) + aes_ct[1:], aes_key, nonce)  # tampered
+        aes_gcm_decrypt(bytes([aes_ct[0] ^ 1]) + aes_ct[1:], aes_key, nonce)
 
 
 def test_rsa_and_hybrid():
@@ -82,12 +78,12 @@ def test_rsa_and_hybrid():
     ct = rsa_encrypt(b"Short", pub)
     assert rsa_decrypt(ct, priv) == b"Short"
     with pytest.raises(ValueError):
-        rsa_encrypt(b"A" * 300, pub)  # too large
+        rsa_encrypt(b"A" * 300, pub)
 
     wrapped, nonce, hyb_ct = hybrid_encrypt("Long hybrid payload " * 10, pub)
     assert hybrid_decrypt(wrapped, nonce, hyb_ct, priv) == "Long hybrid payload " * 10
     with pytest.raises(ValueError):
-        hybrid_decrypt(wrapped, nonce, hyb_ct, wrong_priv)  # wrong private key
+        hybrid_decrypt(wrapped, nonce, hyb_ct, wrong_priv)
 
 
 def test_sha256_hmac_and_otp():

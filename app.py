@@ -47,36 +47,33 @@ def show_classical():
     if algo == "Caesar":
         text = st.text_area("Message", "Attack at dawn!")
         shift = st.number_input("Shift", value=3, step=1)
-        if st.button("Encrypt & Decrypt"):
+        if st.button("Run"):
             try:
                 ct = caesar_encrypt(text, shift)
-                pt = caesar_decrypt(ct, shift)
-                st.code(f"Ciphertext: {ct}\nRecovered:  {pt}")
+                st.code(f"Ciphertext: {ct}\nRecovered:  {caesar_decrypt(ct, shift)}")
             except ValueError as e:
                 st.error(str(e))
 
     elif algo == "Monoalphabetic":
-        if "mono_key" not in st.session_state:
-            st.session_state["mono_key"] = "QWERTYUIOPASDFGHJKLZXCVBNM"
-        st.button("Random Key", on_click=lambda: st.session_state.update(mono_key=random_mono_key()))
-        key = st.text_input("26-Letter Key", key="mono_key")
+        st.session_state.setdefault("mono_key", "QWERTYUIOPASDFGHJKLZXCVBNM")
+        if st.button("Random Key"):
+            st.session_state["mono_key"] = random_mono_key()
+        key = st.text_input("26-Letter Key", value=st.session_state["mono_key"])
         text = st.text_area("Message", "Information Security")
-        if st.button("Encrypt & Decrypt"):
+        if st.button("Run"):
             try:
                 ct = mono_encrypt(text, key)
-                pt = mono_decrypt(ct, key)
-                st.code(f"Ciphertext: {ct}\nRecovered:  {pt}")
+                st.code(f"Ciphertext: {ct}\nRecovered:  {mono_decrypt(ct, key)}")
             except ValueError as e:
                 st.error(str(e))
 
     elif algo == "Playfair":
         keyword = st.text_input("Keyword", "MONARCHY")
         text = st.text_area("Message", "BALLOON")
-        if st.button("Encrypt & Decrypt"):
+        if st.button("Run"):
             try:
                 ct, grid, pairs = playfair_encrypt(text, keyword)
-                pt = playfair_decrypt(ct, keyword)
-                st.code(f"Digraphs:   {' '.join(pairs)}\nCiphertext: {ct}\nRecovered:  {pt}")
+                st.code(f"Digraphs:   {' '.join(pairs)}\nCiphertext: {ct}\nRecovered:  {playfair_decrypt(ct, keyword)}")
                 st.text("\n".join(" ".join(row) for row in grid))
             except ValueError as e:
                 st.error(str(e))
@@ -84,12 +81,11 @@ def show_classical():
     elif algo == "Transposition":
         key = st.text_input("Key", "ZEBRAS")
         text = st.text_area("Message", "WE ARE DISCOVERED")
-        strip_pad = st.checkbox("Strip padding on decrypt", value=False)
-        if st.button("Encrypt & Decrypt"):
+        strip_pad = st.checkbox("Strip padding on decrypt")
+        if st.button("Run"):
             try:
                 ct = transposition_encrypt(text, key)
-                pt = transposition_decrypt(ct, key, strip_padding=strip_pad)
-                st.code(f"Ciphertext: {ct}\nRecovered:  {pt}")
+                st.code(f"Ciphertext: {ct}\nRecovered:  {transposition_decrypt(ct, key, strip_padding=strip_pad)}")
             except ValueError as e:
                 st.error(str(e))
 
@@ -99,17 +95,16 @@ def show_des_aes():
     tab1, tab2 = st.tabs(["DES", "AES-GCM"])
 
     with tab1:
-        if "des_key" not in st.session_state:
+        st.session_state.setdefault("des_key", os.urandom(8).hex())
+        if st.button("New DES Key"):
             st.session_state["des_key"] = os.urandom(8).hex()
-        st.button("New Key", on_click=lambda: st.session_state.update(des_key=os.urandom(8).hex()))
-        key_hex = st.text_input("8-Byte Key (Hex)", key="des_key")
+        key_hex = st.text_input("8-Byte Key (Hex)", value=st.session_state["des_key"])
         text = st.text_area("Plaintext", "DES Test Message", key="des_text")
         if st.button("Encrypt & Decrypt (DES)"):
             try:
                 key = bytes.fromhex(key_hex)
                 iv, ct = des_encrypt(text, key)
-                pt = des_decrypt(ct, key, iv)
-                st.code(f"IV:         {iv.hex()}\nCiphertext: {ct.hex()}\nRecovered:  {pt}")
+                st.code(f"IV:         {iv.hex()}\nCiphertext: {ct.hex()}\nRecovered:  {des_decrypt(ct, key, iv)}")
             except ValueError as e:
                 st.error(str(e))
 
@@ -129,19 +124,15 @@ def show_des_aes():
             st.code(f"Key:        {key.hex()}\nNonce:      {nonce.hex()}\nCiphertext: {ct.hex()}")
             c1, c2, c3 = st.columns(3)
             if c1.button("Decrypt (Valid Key)"):
-                try:
-                    st.success(aes_gcm_decrypt(ct, key, nonce))
-                except ValueError as e:
-                    st.error(str(e))
+                st.success(aes_gcm_decrypt(ct, key, nonce))
             if c2.button("Test Wrong Key"):
                 try:
                     aes_gcm_decrypt(ct, aes_generate_key(len(key) * 8), nonce)
                 except ValueError as e:
                     st.error(str(e))
             if c3.button("Tamper Ciphertext"):
-                bad_ct = bytes([ct[0] ^ 1]) + ct[1:]
                 try:
-                    aes_gcm_decrypt(bad_ct, key, nonce)
+                    aes_gcm_decrypt(bytes([ct[0] ^ 1]) + ct[1:], key, nonce)
                 except ValueError as e:
                     st.error(str(e))
 
@@ -154,7 +145,6 @@ def show_rsa_hybrid():
 
     priv, pub = st.session_state["rsa_keys"]
     wrong_priv, _ = st.session_state["wrong_rsa"]
-
     tab1, tab2 = st.tabs(["RSA-OAEP", "Hybrid (AES-GCM + RSA-OAEP)"])
 
     with tab1:
@@ -162,9 +152,8 @@ def show_rsa_hybrid():
         c1, c2 = st.columns(2)
         if c1.button("Encrypt & Decrypt (RSA)"):
             try:
-                ct = rsa_encrypt(msg.encode("utf-8"), pub)
-                pt = rsa_decrypt(ct, priv).decode("utf-8")
-                st.code(f"Ciphertext (hex): {ct.hex()[:80]}...\nRecovered:        {pt}")
+                ct = rsa_encrypt(msg.encode(), pub)
+                st.code(f"Ciphertext (hex): {ct.hex()[:80]}...\nRecovered:        {rsa_decrypt(ct, priv).decode()}")
             except ValueError as e:
                 st.error(str(e))
         if c2.button("Test Oversized Message"):
@@ -182,17 +171,14 @@ def show_rsa_hybrid():
                 st.error(str(e))
 
         if "hyb_data" in st.session_state:
-            wrapped_key, nonce, ct = st.session_state["hyb_data"]
-            st.code(f"Wrapped AES Key: {wrapped_key.hex()[:64]}...\nNonce:           {nonce.hex()}\nCiphertext:      {ct.hex()}")
+            wrapped, nonce, ct = st.session_state["hyb_data"]
+            st.code(f"Wrapped Key: {wrapped.hex()[:64]}...\nNonce:       {nonce.hex()}\nCiphertext:  {ct.hex()}")
             c1, c2 = st.columns(2)
-            if c1.button("Decrypt (Correct Private Key)"):
+            if c1.button("Decrypt (Correct Key)"):
+                st.success(hybrid_decrypt(wrapped, nonce, ct, priv))
+            if c2.button("Decrypt (Wrong Key)"):
                 try:
-                    st.success(hybrid_decrypt(wrapped_key, nonce, ct, priv))
-                except ValueError as e:
-                    st.error(str(e))
-            if c2.button("Decrypt (Wrong Private Key)"):
-                try:
-                    hybrid_decrypt(wrapped_key, nonce, ct, wrong_priv)
+                    hybrid_decrypt(wrapped, nonce, ct, wrong_priv)
                 except ValueError as e:
                     st.error(str(e))
 
@@ -206,12 +192,11 @@ def show_hash_hmac():
         b = st.text_input("Input B", "security")
         if st.button("Compare SHA-256"):
             ha, hb = sha256_hex(a), sha256_hex(b)
-            diff = sum(1 for x, y in zip(ha, hb) if x != y)
+            diff = sum(x != y for x, y in zip(ha, hb))
             st.code(f"SHA-256(A): {ha}\nSHA-256(B): {hb}\nChanged Hex Chars: {diff}/64")
 
     with tab2:
-        if "hmac_key" not in st.session_state:
-            st.session_state["hmac_key"] = os.urandom(32)
+        st.session_state.setdefault("hmac_key", os.urandom(32))
         msg = st.text_input("Message", "Transfer $100")
         if st.button("Generate HMAC"):
             key = st.session_state["hmac_key"]
@@ -225,19 +210,18 @@ def show_hash_hmac():
                 st.success("Valid HMAC" if hmac_verify(saved_msg, saved_key, tag) else "Invalid")
             if c2.button("Modify Message"):
                 if not hmac_verify(saved_msg + "!", saved_key, tag):
-                    st.error("Failed: message was modified")
+                    st.error("Failed: message modified")
             if c3.button("Wrong Key"):
                 if not hmac_verify(saved_msg, os.urandom(32), tag):
-                    st.error("Failed: wrong secret key")
+                    st.error("Failed: wrong key")
 
 
 def show_otp():
     st.header("OTP (TOTP & HOTP)")
-    if "otp_secret" not in st.session_state:
+    st.session_state.setdefault("otp_secret", otp_new_secret())
+    if st.button("New Secret"):
         st.session_state["otp_secret"] = otp_new_secret()
-    st.button("New Secret", on_click=lambda: st.session_state.update(otp_secret=otp_new_secret()))
-    secret = st.text_input("Shared Base32 Secret", key="otp_secret")
-
+    secret = st.text_input("Shared Base32 Secret", value=st.session_state["otp_secret"])
     tab1, tab2 = st.tabs(["TOTP", "HOTP"])
 
     with tab1:
@@ -247,7 +231,7 @@ def show_otp():
             code = st.text_input("Enter 6-Digit Code", current, key="totp_in")
             c1, c2, c3 = st.columns(3)
             if c1.button("Verify TOTP"):
-                st.success("Valid code") if totp_verify(secret, code) else st.error("Invalid code")
+                st.success("Valid") if totp_verify(secret, code) else st.error("Invalid")
             if c2.button("Test Invalid Code"):
                 bad = "000000" if current != "000000" else "999999"
                 if not totp_verify(secret, bad):
@@ -268,7 +252,7 @@ def show_otp():
             code = st.text_input("Enter 6-Digit Code", valid, key="hotp_in")
             c1, c2, c3 = st.columns(3)
             if c1.button("Verify HOTP"):
-                st.success("Valid code") if hotp_verify(secret, code, counter) else st.error("Invalid code")
+                st.success("Valid") if hotp_verify(secret, code, counter) else st.error("Invalid")
             if c2.button("Test Invalid HOTP"):
                 bad = "000000" if valid != "000000" else "999999"
                 if not hotp_verify(secret, bad, counter):
@@ -289,5 +273,4 @@ PAGES = {
 }
 
 st.sidebar.title("Main Menu")
-choice = st.sidebar.radio("Select Module", list(PAGES.keys()))
-PAGES[choice]()
+PAGES[st.sidebar.radio("Select Module", list(PAGES.keys()))]()
