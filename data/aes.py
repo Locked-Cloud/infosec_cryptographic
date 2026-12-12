@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-# AES-256-GCM written by hand, the same way as the other ciphers in this
-# project: the standard tables are written out and every step is a small
-# visible function. GCM decryption runs the cipher forward only - the tag
-# check protects the data and the counters rebuild the same keystream.
-
 import secrets
 
 # ==================================================================

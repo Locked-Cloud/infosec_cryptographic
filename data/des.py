@@ -1,9 +1,4 @@
-# DES implemented by hand with integer bit operations only
-# (Python's big integers make the bit shuffling easy).
-# Same tables and same steps as the lab file.
-
 import re
-
 # DES standard tables. Bit positions are numbered from 1, starting at the leftmost bit.
 IP = [
     58, 50, 42, 34, 26, 18, 10, 2,

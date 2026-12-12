@@ -1,7 +1,3 @@
-# -*- coding: utf-8 -*-
-# Classical ciphers, written the same way as the lab files:
-# plain loops, dictionaries, zip and translate tables - no cryptographic library.
-
 import random
 import string
 from collections import Counter

@@ -1,8 +1,3 @@
-# HOTP and TOTP one-time passwords. The HMAC-SHA-1 step comes from Python's
-# standard "hmac" module; the dynamic truncation and the Base32 encoding are
-# written out step by step below. Secrets are generated at runtime as test
-# data only, never stored or hardcoded.
-
 import hashlib
 import hmac
 import re

@@ -1,6 +1,3 @@
-# SHA-256 and HMAC-SHA-256, straight from Python's standard
-# "hashlib" and "hmac" modules.
-
 import hashlib
 import hmac
 import re

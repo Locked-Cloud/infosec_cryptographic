@@ -1,7 +1,3 @@
-# RSA-OAEP-2048 (SHA-256) written by hand, like the other ciphers in this
-# project: the padding is built step by step and the primes are found with
-# the Miller-Rabin test - no cryptographic library.
-
 import hashlib
 import hmac
 import math

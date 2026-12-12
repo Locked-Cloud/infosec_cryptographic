@@ -14,14 +14,10 @@ Interactive **Streamlit** application powered by the pure-Python `data` cryptogr
   - `data/rsa.py` — Pure-Python RSA-2048-OAEP (Miller-Rabin prime generation, MGF1, OAEP padding)
   - `data/hashing.py` — SHA-256 avalanche comparison and HMAC-SHA-256 (`hashlib` / `hmac`)
   - `data/otp.py` — HOTP and TOTP with Base32 encoding and RFC 4226 test vectors
-  - `data/demos.py` & `data/runner.py` — Step-by-step demo handlers and JSON request runner
-- `test_app.py` — Automated `pytest` suite
-- `InfoSec_Study_Guide.pdf` — Study guide with diagrams
 
-## Run & Test
+## Run
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
-pytest -v
 ```
