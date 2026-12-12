@@ -244,4 +244,39 @@ def hex_block_to_text(hex_str):
     return data.decode("utf-8").rstrip(" ")
 
 
+def des_encrypt_text(text, key_hex):
+    """Encrypt arbitrary-length UTF-8 text using 8-byte DES blocks with PKCS#7 padding."""
+    raw = str(text).encode("utf-8")
+    if not raw:
+        raise ValueError("Plaintext cannot be empty.")
+    pad_len = 8 - (len(raw) % 8)
+    padded = raw + bytes([pad_len] * pad_len)
+    keys, _, _, _ = generate_round_keys(hex_to_big(key_hex))
+    out = bytearray()
+    for i in range(0, len(padded), 8):
+        block_int = int.from_bytes(padded[i:i + 8], "big")
+        enc_int = des_block(block_int, keys)["result"]
+        out.extend(enc_int.to_bytes(8, "big"))
+    return out.hex().upper()
+
+
+def des_decrypt_text(ciphertext_hex, key_hex):
+    """Decrypt multi-block DES hex ciphertext and remove PKCS#7 padding."""
+    clean = re.sub(r"\s+", "", str(ciphertext_hex or ""))
+    if not clean or len(clean) % 16 != 0 or not re.fullmatch(r"[0-9a-fA-F]+", clean):
+        raise ValueError("DES ciphertext must be a non-empty multiple of 16 hex digits.")
+    raw_ct = bytes.fromhex(clean)
+    keys, _, _, _ = generate_round_keys(hex_to_big(key_hex))
+    rev_keys = list(reversed(keys))
+    out = bytearray()
+    for i in range(0, len(raw_ct), 8):
+        block_int = int.from_bytes(raw_ct[i:i + 8], "big")
+        dec_int = des_block(block_int, rev_keys)["result"]
+        out.extend(dec_int.to_bytes(8, "big"))
+    pad_len = out[-1]
+    if pad_len < 1 or pad_len > 8 or any(b != pad_len for b in out[-pad_len:]):
+        raise ValueError("DES decryption failed: invalid padding or wrong key.")
+    return bytes(out[:-pad_len]).decode("utf-8")
+
+
 DES_TEST = {"plaintext": "0123456789ABCDEF", "key": "133457799BBCDFF1", "expected": "85E813540F0AB405"}

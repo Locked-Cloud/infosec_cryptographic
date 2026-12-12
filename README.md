@@ -1,23 +1,25 @@
 # Cryptographic Demonstration Application
 
-Interactive **Streamlit** application powered by the pure-Python `data` cryptographic backend for **Security of Information Systems**.
+Interactive **Streamlit** application for **Security of Information Systems**, using manual implementations for classical ciphers and DES, and established libraries (`cryptography`, `hashlib`, `hmac`, `pyotp`) for modern cryptography.
 
-> **Educational & Security Notice:** Classical ciphers and DES are for **educational demonstration only**. No real keys, passwords, or OTP secrets are hardcoded—all modern demos generate random test data at runtime, and AES-256-GCM uses a fresh 96-bit nonce on every encryption.
+> **Educational & Security Notice:** Classical ciphers and DES are for **educational demonstration only**. No real keys, passwords, or OTP secrets are hardcoded—all modern demos generate random test data at runtime, and AES-GCM uses a fresh 96-bit nonce on every encryption.
 
 ## Project Structure
 
-- `app.py` — Streamlit UI with Main Menu navigation
-- `data/` — Main pure-Python cryptographic backend:
-  - `data/classical.py` — Manual Caesar (+ brute-force attack), Monoalphabetic (+ frequency analysis), Playfair, and Columnar Transposition
-  - `data/des.py` — Manual bit-level DES with round-by-round trace & official test vector
-  - `data/aes.py` — Pure-Python AES-256-GCM (S-box, key expansion, MixColumns, GHASH, CTR)
-  - `data/rsa.py` — Pure-Python RSA-2048-OAEP (Miller-Rabin prime generation, MGF1, OAEP padding)
-  - `data/hashing.py` — SHA-256 avalanche comparison and HMAC-SHA-256 (`hashlib` / `hmac`)
-  - `data/otp.py` — HOTP and TOTP with Base32 encoding and RFC 4226 test vectors
+- `app.py` — Streamlit GUI with tabs for Classical Ciphers, DES, AES-GCM, RSA-OAEP, Hybrid Encryption, SHA-256 & HMAC, OTP, and Security Threats
+- `data/` — Cryptographic backend modules:
+  - `data/classical.py` — Manual Caesar, Monoalphabetic, Playfair, and Columnar Transposition (no crypto libraries)
+  - `data/des.py` — Manual bit-level DES supporting 64-bit blocks and multi-block PKCS#7 text
+  - `data/aes.py` — AES-128/192/256-GCM via `cryptography`
+  - `data/rsa.py` — RSA-2048-OAEP via `cryptography`
+  - `data/hashing.py` — SHA-256 and HMAC-SHA-256 via `hashlib` / `hmac`
+  - `data/otp.py` — HOTP and TOTP via `pyotp`
+- `test_app.py` — Automated `pytest` suite covering all examples and required failure cases
 
-## Run
+## Setup & Run
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
+pytest -v
 ```

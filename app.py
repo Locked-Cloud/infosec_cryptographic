@@ -1,3 +1,5 @@
+"""Cryptographic Demonstration Application powered by `data/`."""
+
 import base64
 import re
 import time
@@ -7,21 +9,25 @@ import streamlit as st
 from data import aes, classical, des, hashing, otp, rsa
 
 st.set_page_config(page_title="Crypto Demo", page_icon="🔐", layout="centered")
-st.title("Cryptographic Demo")
+st.title("Cryptographic Demonstration Application")
 
-tabs = st.tabs(["Classical", "DES", "AES-GCM", "RSA", "Hybrid", "Hash & HMAC", "OTP"])
+tabs = st.tabs([
+    "Classical",
+    "DES",
+    "AES-GCM",
+    "RSA",
+    "Hybrid",
+    "Hash & HMAC",
+    "OTP",
+    "Threats",
+])
 
+# 1. Classical Ciphers (Manual: Caesar, Monoalphabetic, Playfair, Transposition)
 with tabs[0]:
-    cipher = st.selectbox(
-        "Cipher",
-        ["caesar", "mono", "playfair", "transp"],
-    )
-    actions = ["encrypt", "decrypt", "attack"] if cipher in ("caesar", "mono") else ["encrypt", "decrypt"]
-    action = st.radio("Action", actions, horizontal=True)
+    cipher = st.selectbox("Cipher", ["caesar", "mono", "playfair", "transp"])
+    action = st.radio("Action", ["encrypt", "decrypt"], horizontal=True)
     text = st.text_area("Text", "Attack at dawn!", key="cl_text")
-    key = ""
-    if action != "attack":
-        key = st.text_input("Shift (k)" if cipher == "caesar" else "Key", "3" if cipher == "caesar" else "", key="cl_key")
+    key = st.text_input("Shift (k)" if cipher == "caesar" else "Key", "3" if cipher == "caesar" else "", key="cl_key")
 
     if cipher == "caesar":
         alpha = " ".join(classical.ALPHABET)
@@ -43,30 +49,21 @@ with tabs[0]:
             if not text.strip():
                 raise ValueError("Text is required.")
             if cipher == "caesar":
-                if action == "attack":
-                    st.code("\n".join(f"shift {s:2d}: {classical.caesar_decrypt(text, s)}" for s in range(26)))
-                else:
-                    k = int(key)
-                    out = classical.caesar_encrypt(text, k) if action == "encrypt" else classical.caesar_decrypt(text, k)
-                    back = classical.caesar_decrypt(out, k) if action == "encrypt" else classical.caesar_encrypt(out, k)
-                    st.code(f"Result:    {out}\nRoundtrip: {back}")
+                k = int(key)
+                out = classical.caesar_encrypt(text, k) if action == "encrypt" else classical.caesar_decrypt(text, k)
+                back = classical.caesar_decrypt(out, k) if action == "encrypt" else classical.caesar_encrypt(out, k)
+                st.code(f"Result:    {out}\nRoundtrip: {back}")
             elif cipher == "mono":
-                if action == "attack":
-                    res = classical.frequency_analysis(text)
-                    st.code(f"Ranked:  {''.join(res['ranked'])}\nGuessed: {res['guessed_text']}")
-                else:
-                    k = key.strip() or (classical.generate_mono_key() if action == "encrypt" else "")
-                    out = classical.mono_encrypt(text, k) if action == "encrypt" else classical.mono_decrypt(text, k)
-                    back = classical.mono_decrypt(out, k) if action == "encrypt" else classical.mono_encrypt(out, k)
-                    st.code(
-                        f"Plain:     {' '.join(classical.ALPHABET)}\n"
-                        f"Key:       {' '.join(k.upper())}\n"
-                        f"Result:    {out}\n"
-                        f"Roundtrip: {back}"
-                    )
+                k = key.strip() or (classical.generate_mono_key() if action == "encrypt" else "")
+                out = classical.mono_encrypt(text, k) if action == "encrypt" else classical.mono_decrypt(text, k)
+                back = classical.mono_decrypt(out, k) if action == "encrypt" else classical.mono_encrypt(out, k)
+                st.code(
+                    f"Plain:     {' '.join(classical.ALPHABET)}\n"
+                    f"Key:       {' '.join(k.upper())}\n"
+                    f"Result:    {out}\n"
+                    f"Roundtrip: {back}"
+                )
             elif cipher == "playfair":
-                if not key.strip():
-                    raise ValueError("Keyword is required.")
                 square = classical.playfair_square(key)
                 out = classical.playfair_encrypt(text, key) if action == "encrypt" else classical.playfair_decrypt(text, key)
                 back = classical.playfair_decrypt(out, key) if action == "encrypt" else classical.playfair_encrypt(out, key)
@@ -82,34 +79,48 @@ with tabs[0]:
         except Exception as e:
             st.error(str(e))
 
+# 2. DES (Educational Only — arbitrary-length text or 16-hex block)
 with tabs[1]:
     action = st.radio("Action", ["encrypt", "decrypt"], horizontal=True, key="des_act")
-    text = st.text_input("Block (16 hex or <=8 chars)", des.DES_TEST["plaintext"], key="des_text")
+    text = st.text_input("Plaintext (any text or 16 hex) / Ciphertext (hex)", "Educational DES Test", key="des_text")
     key = st.text_input("Key (16 hex)", des.DES_TEST["key"], key="des_key")
     if st.button("Run DES", key="des_btn"):
         try:
             s = text.strip()
-            block = s.upper() if re.fullmatch(r"[0-9a-fA-F]{16}", s) else des.text_to_hex_block(s)
             if not re.fullmatch(r"[0-9a-fA-F]{16}", key.strip()):
                 raise ValueError("Key must be 16 hex digits.")
-            if action == "encrypt":
-                res = des.des_encrypt_block_hex(block, key)
-                back = des.des_decrypt_block_hex(res["ciphertext"], key)["plaintext"]
-                st.code(f"Input:      {block}\nCiphertext: {res['ciphertext']}\nRecovered:  {back}")
+            if re.fullmatch(r"[0-9a-fA-F]{16}", s):
+                if action == "encrypt":
+                    ct = des.des_encrypt_block_hex(s, key)["ciphertext"]
+                    pt = des.des_decrypt_block_hex(ct, key)["plaintext"]
+                    st.code(f"Plaintext (hex):  {s.upper()}\nCiphertext (hex): {ct}\nRecovered (hex):  {pt}")
+                else:
+                    pt = des.des_decrypt_block_hex(s, key)["plaintext"]
+                    st.code(f"Ciphertext (hex): {s.upper()}\nPlaintext (hex):  {pt}")
             else:
-                res = des.des_decrypt_block_hex(block, key)
-                st.code(f"Ciphertext: {block}\nPlaintext:  {res['plaintext']}")
+                if action == "encrypt":
+                    ct = des.des_encrypt_text(text, key)
+                    pt = des.des_decrypt_text(ct, key)
+                    st.code(f"Plaintext:        {text}\nCiphertext (hex): {ct}\nRecovered:        {pt}")
+                else:
+                    pt = des.des_decrypt_text(s, key)
+                    st.code(f"Ciphertext (hex): {s.upper()}\nPlaintext:        {pt}")
         except Exception as e:
             st.error(str(e))
 
+# 3. AES-GCM (Established Library: 128 / 192 / 256-bit keys)
 with tabs[2]:
-    aes_act = st.radio("Action", ["encrypt", "decrypt", "block vector"], horizontal=True, key="aes_act")
-    st.session_state.setdefault("aes_key", aes.random_bytes(32).hex().upper())
+    aes_act = st.radio("Action", ["encrypt", "decrypt"], horizontal=True, key="aes_act")
+    bits = st.selectbox("Key Size (bits)", [128, 192, 256], index=2, key="aes_bits")
+    if "aes_key" not in st.session_state or st.session_state.get("aes_bits_cur") != bits:
+        st.session_state["aes_key"] = aes.generate_key(bits).hex().upper()
+        st.session_state["aes_bits_cur"] = bits
+
     if aes_act == "encrypt":
-        if st.button("New 32-Byte Key", key="aes_new_key"):
-            st.session_state["aes_key"] = aes.random_bytes(32).hex().upper()
-        key_hex = st.text_input("AES-256 Key (64 hex)", value=st.session_state["aes_key"], key="aes_key_in")
-        msg = st.text_area("Plaintext", "Authenticated AES-256-GCM test", key="aes_msg")
+        if st.button("New Random Key", key="aes_new_key"):
+            st.session_state["aes_key"] = aes.generate_key(bits).hex().upper()
+        key_hex = st.text_input(f"AES-{bits} Key ({bits // 4} hex)", value=st.session_state["aes_key"], key="aes_key_in")
+        msg = st.text_area("Plaintext", "Authenticated AES-GCM test", key="aes_msg")
         if st.button("Run AES-GCM Encrypt", key="aes_btn"):
             try:
                 data_bytes = msg.encode("utf-8")
@@ -122,7 +133,7 @@ with tabs[2]:
                 ok_text = aes.gcm_decrypt(k, nonce, out).decode("utf-8")
 
                 try:
-                    aes.gcm_decrypt(aes.random_bytes(32), nonce, out)
+                    aes.gcm_decrypt(aes.generate_key(bits), nonce, out)
                     wrong_msg = "unexpected success"
                 except ValueError as e:
                     wrong_msg = f"rejected ({e})"
@@ -135,19 +146,19 @@ with tabs[2]:
                     tamper_msg = f"rejected ({e})"
 
                 st.code(
-                    f"Key (32B hex):   {k.hex().upper()}\n"
+                    f"Key ({bits}-bit):  {k.hex().upper()}\n"
                     f"Nonce (12B hex): {nonce.hex().upper()}\n"
                     f"Ciphertext:      {ct.hex().upper()}\n"
                     f"Auth Tag (16B):  {tag.hex().upper()}\n"
                     f"Ciphertext+Tag:  {out.hex().upper()}\n"
-                    f"Decrypted:       {ok_text}\n"
+                    f"Recovered:       {ok_text}\n"
                     f"Wrong key test:  {wrong_msg}\n"
                     f"Tamper test:     {tamper_msg}"
                 )
             except Exception as e:
                 st.error(str(e))
-    elif aes_act == "decrypt":
-        key_hex = st.text_input("AES-256 Key (64 hex)", value=st.session_state["aes_key"], key="aes_dec_key")
+    else:
+        key_hex = st.text_input(f"AES-{bits} Key ({bits // 4} hex)", value=st.session_state["aes_key"], key="aes_dec_key")
         nonce_hex = st.text_input("Nonce (24 hex / 12 bytes)", "", key="aes_dec_nonce")
         ct_hex = st.text_area("Ciphertext+Tag (hex)", "", key="aes_dec_ct")
         if st.button("Run AES-GCM Decrypt", key="aes_dec_btn"):
@@ -156,22 +167,9 @@ with tabs[2]:
                 nonce = bytes.fromhex(nonce_hex.strip())
                 data_in = bytes.fromhex(ct_hex.strip())
                 plain = aes.gcm_decrypt(k, nonce, data_in).decode("utf-8")
-                st.code(f"Decrypted Plaintext: {plain}")
+                st.code(f"Recovered Plaintext: {plain}")
             except Exception as e:
                 st.error(str(e))
-    else:
-        if st.button("Verify AES-256 Block Vector", key="aes_vec_btn"):
-            words = aes.key_expansion(bytes(range(32)))
-            block_hex = "00112233445566778899AABBCCDDEEFF"
-            ct_hex = aes.encrypt_block(bytes.fromhex(block_hex), words).hex().upper()
-            expected = "8EA2B7CA516745BFEAFC49904B496089"
-            st.code(
-                f"Key (32B):  {bytes(range(32)).hex().upper()}\n"
-                f"Block:      {block_hex}\n"
-                f"Output:     {ct_hex}\n"
-                f"Expected:   {expected}\n"
-                f"Match:      {ct_hex == expected}"
-            )
 
 
 def _rsa_keys():
@@ -181,6 +179,7 @@ def _rsa_keys():
     return st.session_state["kp"], st.session_state["wrong_kp"]
 
 
+# 4. RSA-OAEP (Established Library)
 with tabs[3]:
     msg = st.text_area("Message (max 190 bytes)", "Short RSA secret", key="rsa_msg")
     if st.button("Run RSA-OAEP", key="rsa_btn"):
@@ -203,13 +202,14 @@ with tabs[3]:
 
             st.code(
                 f"Ciphertext (B64): {base64.b64encode(ct).decode()}\n"
-                f"Decrypted:        {ok_text}\n"
+                f"Recovered:        {ok_text}\n"
                 f"Wrong key test:   {wrong_msg}\n"
                 f"200-byte test:    {size_msg}"
             )
         except Exception as e:
             st.error(str(e))
 
+# 5. Hybrid Encryption (AES-GCM + RSA-OAEP)
 with tabs[4]:
     msg = st.text_area("Data (any length)", "Hybrid encryption test payload " * 3, key="hyb_msg")
     if st.button("Run Hybrid", key="hyb_btn"):
@@ -218,7 +218,7 @@ with tabs[4]:
             data_bytes = msg.encode("utf-8")
             if not data_bytes:
                 raise ValueError("Data is required.")
-            aes_key = aes.random_bytes(32)
+            aes_key = aes.generate_key(256)
             nonce = aes.random_bytes(12)
             ct = aes.gcm_encrypt(aes_key, nonce, data_bytes)
             wrapped = rsa.oaep_encrypt(kp, aes_key)
@@ -236,32 +236,33 @@ with tabs[4]:
                 f"Wrapped AES Key (B64): {base64.b64encode(wrapped).decode()[:64]}...\n"
                 f"Nonce (hex):           {nonce.hex().upper()}\n"
                 f"Ciphertext+Tag (hex):  {ct.hex().upper()}\n"
-                f"Decrypted:             {ok_text}\n"
+                f"Recovered:             {ok_text}\n"
                 f"Wrong private key:     {wrong_msg}"
             )
         except Exception as e:
             st.error(str(e))
 
+# 6. SHA-256 & HMAC
 with tabs[5]:
-    msg = st.text_input("Message", "Security of Information Systems", key="hash_msg")
-    key = st.text_input("HMAC Key", "demo-secret-key", key="hash_key")
+    msg_a = st.text_input("Input A", "Security of Information Systems", key="hash_a")
+    msg_b = st.text_input("Input B (compare SHA-256)", "security of Information Systems", key="hash_b")
+    key = st.text_input("HMAC Secret Key", "demo-secret-key", key="hash_key")
     if st.button("Run Hash & HMAC", key="hash_btn"):
         try:
-            if not msg or not key:
-                raise ValueError("Message and HMAC key are required.")
-            d1 = hashing.sha256_hex(msg)
-            flipped = ("X" if msg[0] != "X" else "x") + msg[1:]
-            d2 = hashing.sha256_hex(flipped)
+            if not msg_a or not msg_b or not key:
+                raise ValueError("Inputs A, B, and HMAC key are required.")
+            d1 = hashing.sha256_hex(msg_a)
+            d2 = hashing.sha256_hex(msg_b)
             diff = hashing.hex_bit_diff(d1, d2)
 
-            tag = hashing.hmac_sha256_hex(key, msg)
-            v_ok = hashing.hmac_verify_hex(key, msg, tag)
-            v_msg = hashing.hmac_verify_hex(key, flipped, tag)
-            v_key = hashing.hmac_verify_hex(key + "x", msg, tag)
+            tag = hashing.hmac_sha256_hex(key, msg_a)
+            v_ok = hashing.hmac_verify_hex(key, msg_a, tag)
+            v_msg = hashing.hmac_verify_hex(key, msg_a + "!", tag)
+            v_key = hashing.hmac_verify_hex(key + "x", msg_a, tag)
 
             st.code(
-                f"SHA-256(msg):     {d1}\n"
-                f"SHA-256(flipped): {d2}\n"
+                f"SHA-256(A):       {d1}\n"
+                f"SHA-256(B):       {d2}\n"
                 f"Avalanche diff:   {diff} / 256 bits\n"
                 f"HMAC-SHA-256:     {tag}\n"
                 f"Verify valid:     {v_ok}\n"
@@ -271,26 +272,65 @@ with tabs[5]:
         except Exception as e:
             st.error(str(e))
 
+# 7. OTP (Interactive HOTP & TOTP Verification)
 with tabs[6]:
     st.code(f"Base32 Alphabet: {otp.B32}")
-    c1, c2 = st.columns(2)
-    if c1.button("Run HOTP & TOTP", key="otp_run"):
-        secret = otp.generate_secret(20)
-        now = int(time.time())
-        hotp0 = otp.hotp(secret, 0)
-        code = otp.totp(secret, now)
-        wrong = "000001" if code == "000000" else "000000"
-        expired = otp.totp(secret, now - 5 * otp.TOTP_STEP)
-        st.code(
-            f"Test Secret (Base32): {otp.base32_encode(secret)}\n"
-            f"HOTP (counter=0):     {hotp0}\n"
-            f"TOTP (now):           {code}\n"
-            f"Verify valid:         {otp.verify_totp(secret, code, now)}\n"
-            f"Verify invalid ({wrong}): {otp.verify_totp(secret, wrong, now)}\n"
-            f"Verify expired:       {otp.verify_totp(secret, expired, now)}"
-        )
-    if c2.button("Verify RFC 4226", key="otp_rfc"):
-        secret = b"12345678901234567890"
-        expected = ["755224", "287082", "359152", "969429", "338314"]
-        lines = [f"counter {i}: {otp.hotp(secret, i)} == {exp}" for i, exp in enumerate(expected)]
-        st.code("\n".join(lines))
+    st.session_state.setdefault("otp_secret", otp.generate_secret())
+    if st.button("New Test Secret", key="otp_new_sec"):
+        st.session_state["otp_secret"] = otp.generate_secret()
+    secret = st.text_input("Shared Base32 Secret (Test)", value=st.session_state["otp_secret"], key="otp_sec_in")
+
+    otp_mode = st.radio("OTP Type", ["TOTP (Time-based)", "HOTP (Counter-based)"], horizontal=True, key="otp_mode")
+    try:
+        if otp_mode.startswith("TOTP"):
+            now = int(time.time())
+            live_code = otp.totp(secret, now)
+            st.code(f"Current Valid TOTP: {live_code}  ({otp.TOTP_STEP - (now % otp.TOTP_STEP)}s left)")
+            entered = st.text_input("Enter 6-Digit TOTP Code", live_code, key="totp_in")
+            c1, c2, c3 = st.columns(3)
+            if c1.button("Verify Code", key="totp_ok"):
+                res = otp.verify_totp(secret, entered, now)
+                st.success(f"VALID ({entered})") if res["valid"] else st.error(f"INVALID ({res['reason']})")
+            if c2.button("Test Invalid Code", key="totp_bad"):
+                bad = "000001" if live_code == "000000" else "000000"
+                res = otp.verify_totp(secret, bad, now)
+                st.error(f"Rejected invalid code {bad}: {res['reason']}")
+            if c3.button("Test Expired Code", key="totp_exp"):
+                old = otp.totp(secret, now - 5 * otp.TOTP_STEP)
+                res = otp.verify_totp(secret, old, now)
+                st.error(f"Rejected expired code {old}: {res['reason']}")
+        else:
+            counter = st.number_input("Counter", min_value=0, value=0, step=1, key="hotp_cnt")
+            live_hotp = otp.hotp(secret, counter)
+            st.code(f"Current Valid HOTP (counter={int(counter)}): {live_hotp}")
+            entered = st.text_input("Enter 6-Digit HOTP Code", live_hotp, key="hotp_in")
+            c1, c2, c3 = st.columns(3)
+            if c1.button("Verify Code", key="hotp_ok"):
+                res = otp.verify_hotp(secret, entered, counter)
+                st.success(f"VALID ({entered})") if res["valid"] else st.error(f"INVALID ({res['reason']})")
+            if c2.button("Test Invalid Code", key="hotp_bad"):
+                bad = "000001" if live_hotp == "000000" else "000000"
+                res = otp.verify_hotp(secret, bad, counter)
+                st.error(f"Rejected invalid code {bad}: {res['reason']}")
+            if c3.button("Test Wrong Counter", key="hotp_sync"):
+                res = otp.verify_hotp(secret, live_hotp, counter + 5)
+                st.error(f"Rejected out-of-sync code at counter {int(counter) + 5}: {res['reason']}")
+    except Exception as e:
+        st.error(str(e))
+
+# 8. Security Threats & Modern Defenses
+with tabs[7]:
+    st.subheader("Realistic Security Threats & Modern Defenses")
+    st.markdown(
+        """
+        1. **Eavesdropping & Active Message Tampering (MitM):**
+           An attacker intercepts or modifies messages on an untrusted network.
+           *Modern Defense:* **Hybrid Encryption (`RSA-OAEP` + `AES-GCM`)** and **HMAC-SHA256** (deployed in TLS) ensure confidentiality and reject any tampered ciphertext.
+        2. **Credential Theft & Replay Attacks:**
+           Leaked or phished static passwords grant unauthorized access if reused.
+           *Modern Defense:* **TOTP / HOTP Multi-Factor Authentication** requires a shared secret and short-lived code, rejecting invalid or expired codes.
+        3. **Outdated Ciphers & Nonce Reuse:**
+           Classical ciphers, 56-bit DES, or reusing an AES-GCM nonce expose keys and plaintexts.
+           *Modern Defense:* Use **AES-128/192/256-GCM** with library-generated random keys and a fresh 96-bit nonce per encryption.
+        """
+    )
