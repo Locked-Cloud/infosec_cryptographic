@@ -19,7 +19,6 @@ tabs = st.tabs([
     "Hybrid",
     "Hash & HMAC",
     "OTP",
-    "Threats",
 ])
 
 # 1. Classical Ciphers (Manual: Caesar, Monoalphabetic, Playfair, Transposition)
@@ -317,20 +316,3 @@ with tabs[6]:
                 st.error(f"Rejected out-of-sync code at counter {int(counter) + 5}: {res['reason']}")
     except Exception as e:
         st.error(str(e))
-
-# 8. Security Threats & Modern Defenses
-with tabs[7]:
-    st.subheader("Realistic Security Threats & Modern Defenses")
-    st.markdown(
-        """
-        1. **Eavesdropping & Active Message Tampering (MitM):**
-           An attacker intercepts or modifies messages on an untrusted network.
-           *Modern Defense:* **Hybrid Encryption (`RSA-OAEP` + `AES-GCM`)** and **HMAC-SHA256** (deployed in TLS) ensure confidentiality and reject any tampered ciphertext.
-        2. **Credential Theft & Replay Attacks:**
-           Leaked or phished static passwords grant unauthorized access if reused.
-           *Modern Defense:* **TOTP / HOTP Multi-Factor Authentication** requires a shared secret and short-lived code, rejecting invalid or expired codes.
-        3. **Outdated Ciphers & Nonce Reuse:**
-           Classical ciphers, 56-bit DES, or reusing an AES-GCM nonce expose keys and plaintexts.
-           *Modern Defense:* Use **AES-128/192/256-GCM** with library-generated random keys and a fresh 96-bit nonce per encryption.
-        """
-    )

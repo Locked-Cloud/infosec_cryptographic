@@ -6,7 +6,7 @@ Interactive **Streamlit** application for **Security of Information Systems**, u
 
 ## Project Structure
 
-- `app.py` — Streamlit GUI with tabs for Classical Ciphers, DES, AES-GCM, RSA-OAEP, Hybrid Encryption, SHA-256 & HMAC, OTP, and Security Threats
+- `app.py` — Streamlit GUI with tabs for Classical Ciphers, DES, AES-GCM, RSA-OAEP, Hybrid Encryption, SHA-256 & HMAC, and OTP
 - `data/` — Cryptographic backend modules:
   - `data/classical.py` — Manual Caesar, Monoalphabetic, Playfair, and Columnar Transposition (no crypto libraries)
   - `data/des.py` — Manual bit-level DES supporting 64-bit blocks and multi-block PKCS#7 text
