@@ -8,7 +8,7 @@ Interactive **Streamlit** application powered by the pure-Python `data` cryptogr
 
 - `app.py` — Streamlit UI with Main Menu navigation
 - `data/` — Main pure-Python cryptographic backend:
-  - `data/classical.py` — Manual Caesar (+ Twist 1, Twist 2, brute-force attack), Monoalphabetic (+ frequency analysis), Vigenere, Playfair, and Columnar Transposition
+  - `data/classical.py` — Manual Caesar (+ brute-force attack), Monoalphabetic (+ frequency analysis), Playfair, and Columnar Transposition
   - `data/des.py` — Manual bit-level DES with round-by-round trace & official test vector
   - `data/aes.py` — Pure-Python AES-256-GCM (S-box, key expansion, MixColumns, GHASH, CTR)
   - `data/rsa.py` — Pure-Python RSA-2048-OAEP (Miller-Rabin prime generation, MGF1, OAEP padding)

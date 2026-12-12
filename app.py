@@ -1,5 +1,3 @@
-"""Simple Streamlit GUI calling the pure-Python `data` modules directly."""
-
 import base64
 import re
 import time
@@ -16,14 +14,29 @@ tabs = st.tabs(["Classical", "DES", "AES-GCM", "RSA", "Hybrid", "Hash & HMAC", "
 with tabs[0]:
     cipher = st.selectbox(
         "Cipher",
-        ["caesar", "caesar_t1", "caesar_t2", "mono", "vigenere", "playfair", "transp"],
+        ["caesar", "mono", "playfair", "transp"],
     )
     actions = ["encrypt", "decrypt", "attack"] if cipher in ("caesar", "mono") else ["encrypt", "decrypt"]
     action = st.radio("Action", actions, horizontal=True)
     text = st.text_area("Text", "Attack at dawn!", key="cl_text")
     key = ""
-    if cipher not in ("caesar_t1", "caesar_t2") and action != "attack":
-        key = st.text_input("Key / Shift", "3" if cipher == "caesar" else "", key="cl_key")
+    if action != "attack":
+        key = st.text_input("Shift (k)" if cipher == "caesar" else "Key", "3" if cipher == "caesar" else "", key="cl_key")
+
+    if cipher == "caesar":
+        alpha = " ".join(classical.ALPHABET)
+        if key.strip().lstrip("+-").isdigit():
+            k_vis = ((int(key) % 26) + 26) % 26
+            shifted = " ".join(classical.ALPHABET[(i + k_vis) % 26] for i in range(26))
+            st.code(f"Plain : {alpha}\nShift : {shifted}")
+        else:
+            st.code(f"Alphabet: {alpha}")
+    elif cipher == "mono":
+        st.code(f"Alphabet: {' '.join(classical.ALPHABET)}")
+    elif cipher == "playfair":
+        st.code(f"Playfair Alphabet (I/J merged): {' '.join(classical.PF_ALPHABET)}")
+    elif cipher == "transp":
+        st.code(f"Alphabet: {' '.join(classical.ALPHABET)}")
 
     if st.button("Run", key="cl_btn"):
         try:
@@ -37,12 +50,6 @@ with tabs[0]:
                     out = classical.caesar_encrypt(text, k) if action == "encrypt" else classical.caesar_decrypt(text, k)
                     back = classical.caesar_decrypt(out, k) if action == "encrypt" else classical.caesar_encrypt(out, k)
                     st.code(f"Result:    {out}\nRoundtrip: {back}")
-            elif cipher in ("caesar_t1", "caesar_t2"):
-                enc = classical.caesar_twist1_encrypt if cipher == "caesar_t1" else classical.caesar_twist2_encrypt
-                dec = classical.caesar_twist1_decrypt if cipher == "caesar_t1" else classical.caesar_twist2_decrypt
-                out = enc(text) if action == "encrypt" else dec(text)
-                back = dec(out) if action == "encrypt" else enc(out)
-                st.code(f"Result:    {out}\nRoundtrip: {back}")
             elif cipher == "mono":
                 if action == "attack":
                     res = classical.frequency_analysis(text)
@@ -51,17 +58,20 @@ with tabs[0]:
                     k = key.strip() or (classical.generate_mono_key() if action == "encrypt" else "")
                     out = classical.mono_encrypt(text, k) if action == "encrypt" else classical.mono_decrypt(text, k)
                     back = classical.mono_decrypt(out, k) if action == "encrypt" else classical.mono_encrypt(out, k)
-                    st.code(f"Key:       {k.upper()}\nResult:    {out}\nRoundtrip: {back}")
-            elif cipher == "vigenere":
-                out = classical.vigenere_encrypt(text, key) if action == "encrypt" else classical.vigenere_decrypt(text, key)
-                back = classical.vigenere_decrypt(out, key) if action == "encrypt" else classical.vigenere_encrypt(out, key)
-                st.code(f"Result:    {out}\nRoundtrip: {back}")
+                    st.code(
+                        f"Plain:     {' '.join(classical.ALPHABET)}\n"
+                        f"Key:       {' '.join(k.upper())}\n"
+                        f"Result:    {out}\n"
+                        f"Roundtrip: {back}"
+                    )
             elif cipher == "playfair":
                 if not key.strip():
                     raise ValueError("Keyword is required.")
+                square = classical.playfair_square(key)
                 out = classical.playfair_encrypt(text, key) if action == "encrypt" else classical.playfair_decrypt(text, key)
                 back = classical.playfair_decrypt(out, key) if action == "encrypt" else classical.playfair_encrypt(out, key)
-                st.code(f"Result:    {out}\nRoundtrip: {back}")
+                grid_txt = "\n".join(" ".join(row) for row in square)
+                st.code(f"5x5 Key Square:\n{grid_txt}\n\nResult:    {out}\nRoundtrip: {back}")
             elif cipher == "transp":
                 if action == "encrypt":
                     res = classical.transposition_encrypt(text, key)
@@ -93,40 +103,75 @@ with tabs[1]:
             st.error(str(e))
 
 with tabs[2]:
-    msg = st.text_area("Message", "Authenticated AES-256-GCM test", key="aes_msg")
-    if st.button("Run AES-GCM", key="aes_btn"):
-        try:
-            data_bytes = msg.encode("utf-8")
-            if not data_bytes:
-                raise ValueError("Message is required.")
-            k = aes.random_bytes(32)
-            nonce = aes.random_bytes(12)
-            ct = aes.gcm_encrypt(k, nonce, data_bytes)
-            ok_text = aes.gcm_decrypt(k, nonce, ct).decode("utf-8")
-
+    aes_act = st.radio("Action", ["encrypt", "decrypt", "block vector"], horizontal=True, key="aes_act")
+    st.session_state.setdefault("aes_key", aes.random_bytes(32).hex().upper())
+    if aes_act == "encrypt":
+        if st.button("New 32-Byte Key", key="aes_new_key"):
+            st.session_state["aes_key"] = aes.random_bytes(32).hex().upper()
+        key_hex = st.text_input("AES-256 Key (64 hex)", value=st.session_state["aes_key"], key="aes_key_in")
+        msg = st.text_area("Plaintext", "Authenticated AES-256-GCM test", key="aes_msg")
+        if st.button("Run AES-GCM Encrypt", key="aes_btn"):
             try:
-                aes.gcm_decrypt(aes.random_bytes(32), nonce, ct)
-                wrong_msg = "unexpected success"
-            except ValueError as e:
-                wrong_msg = f"rejected ({e})"
+                data_bytes = msg.encode("utf-8")
+                if not data_bytes:
+                    raise ValueError("Plaintext is required.")
+                k = bytes.fromhex(key_hex.strip())
+                nonce = aes.random_bytes(12)  # fresh 96-bit nonce per encryption
+                out = aes.gcm_encrypt(k, nonce, data_bytes)
+                ct, tag = out[:-16], out[-16:]
+                ok_text = aes.gcm_decrypt(k, nonce, out).decode("utf-8")
 
-            bad_ct = bytes([ct[0] ^ 1]) + ct[1:]
+                try:
+                    aes.gcm_decrypt(aes.random_bytes(32), nonce, out)
+                    wrong_msg = "unexpected success"
+                except ValueError as e:
+                    wrong_msg = f"rejected ({e})"
+
+                bad_out = bytes([out[0] ^ 1]) + out[1:]
+                try:
+                    aes.gcm_decrypt(k, nonce, bad_out)
+                    tamper_msg = "unexpected success"
+                except ValueError as e:
+                    tamper_msg = f"rejected ({e})"
+
+                st.code(
+                    f"Key (32B hex):   {k.hex().upper()}\n"
+                    f"Nonce (12B hex): {nonce.hex().upper()}\n"
+                    f"Ciphertext:      {ct.hex().upper()}\n"
+                    f"Auth Tag (16B):  {tag.hex().upper()}\n"
+                    f"Ciphertext+Tag:  {out.hex().upper()}\n"
+                    f"Decrypted:       {ok_text}\n"
+                    f"Wrong key test:  {wrong_msg}\n"
+                    f"Tamper test:     {tamper_msg}"
+                )
+            except Exception as e:
+                st.error(str(e))
+    elif aes_act == "decrypt":
+        key_hex = st.text_input("AES-256 Key (64 hex)", value=st.session_state["aes_key"], key="aes_dec_key")
+        nonce_hex = st.text_input("Nonce (24 hex / 12 bytes)", "", key="aes_dec_nonce")
+        ct_hex = st.text_area("Ciphertext+Tag (hex)", "", key="aes_dec_ct")
+        if st.button("Run AES-GCM Decrypt", key="aes_dec_btn"):
             try:
-                aes.gcm_decrypt(k, nonce, bad_ct)
-                tamper_msg = "unexpected success"
-            except ValueError as e:
-                tamper_msg = f"rejected ({e})"
-
+                k = bytes.fromhex(key_hex.strip())
+                nonce = bytes.fromhex(nonce_hex.strip())
+                data_in = bytes.fromhex(ct_hex.strip())
+                plain = aes.gcm_decrypt(k, nonce, data_in).decode("utf-8")
+                st.code(f"Decrypted Plaintext: {plain}")
+            except Exception as e:
+                st.error(str(e))
+    else:
+        if st.button("Verify AES-256 Block Vector", key="aes_vec_btn"):
+            words = aes.key_expansion(bytes(range(32)))
+            block_hex = "00112233445566778899AABBCCDDEEFF"
+            ct_hex = aes.encrypt_block(bytes.fromhex(block_hex), words).hex().upper()
+            expected = "8EA2B7CA516745BFEAFC49904B496089"
             st.code(
-                f"Key (hex):       {k.hex().upper()}\n"
-                f"Nonce (hex):     {nonce.hex().upper()}\n"
-                f"Ciphertext+Tag:  {ct.hex().upper()}\n"
-                f"Decrypted:       {ok_text}\n"
-                f"Wrong key test:  {wrong_msg}\n"
-                f"Tamper test:     {tamper_msg}"
+                f"Key (32B):  {bytes(range(32)).hex().upper()}\n"
+                f"Block:      {block_hex}\n"
+                f"Output:     {ct_hex}\n"
+                f"Expected:   {expected}\n"
+                f"Match:      {ct_hex == expected}"
             )
-        except Exception as e:
-            st.error(str(e))
 
 
 def _rsa_keys():
@@ -227,6 +272,7 @@ with tabs[5]:
             st.error(str(e))
 
 with tabs[6]:
+    st.code(f"Base32 Alphabet: {otp.B32}")
     c1, c2 = st.columns(2)
     if c1.button("Run HOTP & TOTP", key="otp_run"):
         secret = otp.generate_secret(20)

@@ -11,9 +11,7 @@ ENGLISH_FREQ_ORDER = "ETAOINSHRDLCUMWFGYPBVKJXQZ"
 
 
 # ==================================================================
-# Caesar - every letter moves forward by the same shift.
-# Twist 1 - the shift grows with the position: shift = len(text) + i
-# Twist 2 - shift = len(text), +1 on even positions, -1 on odd positions
+# Caesar - every letter moves forward by the same shift k.
 # ==================================================================
 
 def caesar_encrypt(text, shift):
@@ -32,60 +30,6 @@ def caesar_encrypt(text, shift):
 def caesar_decrypt(text, shift):
     # decryption is the same loop with the shift subtracted
     return caesar_encrypt(text, -int(shift))
-
-
-def shift_one_char(char, shift):
-    # move one letter by shift places, keep everything else unchanged
-    if "A" <= char <= "Z":
-        return chr((ord(char) + shift - 65) % 26 + 65)
-    if "a" <= char <= "z":
-        return chr((ord(char) + shift - 97) % 26 + 97)
-    return char
-
-
-def caesar_twist1_encrypt(text):
-    text = str(text)
-    result = ""
-    for i, char in enumerate(text):
-        # the shift depends on where the letter stands: length + position
-        shift = len(text) + i
-        result += shift_one_char(char, shift)
-    return result
-
-
-def caesar_twist1_decrypt(text):
-    text = str(text)
-    result = ""
-    for i, char in enumerate(text):
-        shift = len(text) + i
-        result += shift_one_char(char, -shift)
-    return result
-
-
-def caesar_twist2_encrypt(text):
-    text = str(text)
-    result = ""
-    for i, char in enumerate(text):
-        shift = len(text)
-        if i % 2 == 0:
-            shift += 1
-        else:
-            shift -= 1
-        result += shift_one_char(char, shift)
-    return result
-
-
-def caesar_twist2_decrypt(text):
-    text = str(text)
-    result = ""
-    for i, char in enumerate(text):
-        shift = len(text)
-        if i % 2 == 0:
-            shift += 1
-        else:
-            shift -= 1
-        result += shift_one_char(char, -shift)
-    return result
 
 
 # ==================================================================
@@ -151,54 +95,6 @@ def frequency_analysis(ciphertext):
     guessed_text = str(ciphertext).translate(table)
 
     return {"counts": counts, "ranked": ranked, "guess": guess, "guessed_text": guessed_text}
-
-
-# ==================================================================
-# Vigenere - a key word is repeated over the text and every letter is
-# shifted by its key letter (mod 26). Letters become numbers first:
-# A=0, B=1 ... Z=25, so cipher = (plain + key) % 26.
-# ==================================================================
-
-def char_to_num(c):
-    return ord(c) - ord("A")
-
-
-def num_to_char(n):
-    return chr((n % 26) + ord("A"))
-
-
-def normalize_letters(text):
-    # keep upper case letters only - this cipher works on letters alone
-    return "".join(c for c in str(text).upper() if "A" <= c <= "Z")
-
-
-def vigenere_encrypt(plaintext, key):
-    P = normalize_letters(plaintext)
-    K = normalize_letters(key)
-    if len(K) == 0:
-        raise ValueError("Key must be non-empty.")
-    cipher_chars = []
-    for i, ch in enumerate(P):
-        p = char_to_num(ch)
-        k = char_to_num(K[i % len(K)])
-        c = (p + k) % 26
-        cipher_chars.append(num_to_char(c))
-    return "".join(cipher_chars)
-
-
-def vigenere_decrypt(ciphertext, key):
-    C = normalize_letters(ciphertext)
-    K = normalize_letters(key)
-    if len(K) == 0:
-        raise ValueError("Key must be non-empty.")
-    plain_chars = []
-    for i, ch in enumerate(C):
-        c = char_to_num(ch)
-        k = char_to_num(K[i % len(K)])
-        # the +26 keeps the result positive before the mod
-        p = (c - k + 26) % 26
-        plain_chars.append(num_to_char(p))
-    return "".join(plain_chars)
 
 
 # ==================================================================
