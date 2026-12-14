@@ -1,15 +1,10 @@
-"""Cryptographic Demonstration Application powered by `data/`."""
-
 import base64
 import re
 import time
-
 import streamlit as st
+from data import aes, classical, csprng, des, hashing, otp, rsa
 
-from data import aes, classical, des, hashing, otp, rsa
-
-st.set_page_config(page_title="Crypto Demo", page_icon="🔐", layout="centered")
-st.title("Cryptographic Demonstration Application")
+st.title("Info_Sec")
 
 tabs = st.tabs([
     "Classical",
@@ -19,6 +14,7 @@ tabs = st.tabs([
     "Hybrid",
     "Hash & HMAC",
     "OTP",
+    "CSPRNG",
 ])
 
 # 1. Classical Ciphers (Manual: Caesar, Monoalphabetic, Playfair, Transposition)
@@ -107,18 +103,25 @@ with tabs[1]:
         except Exception as e:
             st.error(str(e))
 
-# 3. AES-GCM (Established Library: 128 / 192 / 256-bit keys)
+# 3. AES-256 & AES-GCM (Manual Pure-Python AES-256)
 with tabs[2]:
-    aes_act = st.radio("Action", ["encrypt", "decrypt"], horizontal=True, key="aes_act")
-    bits = st.selectbox("Key Size (bits)", [128, 192, 256], index=2, key="aes_bits")
-    if "aes_key" not in st.session_state or st.session_state.get("aes_bits_cur") != bits:
-        st.session_state["aes_key"] = aes.generate_key(bits).hex().upper()
-        st.session_state["aes_bits_cur"] = bits
+    aes_act = st.radio("Action", ["encrypt", "decrypt", "block"], horizontal=True, key="aes_act")
+
+    if "aes_key" not in st.session_state:
+        fresh_key = aes.random_bytes(32).hex().upper()
+        st.session_state["aes_key"] = fresh_key
+        st.session_state["aes_key_in"] = fresh_key
+        st.session_state["aes_dec_key"] = fresh_key
+        st.session_state["aes_blk_key"] = fresh_key
 
     if aes_act == "encrypt":
         if st.button("New Random Key", key="aes_new_key"):
-            st.session_state["aes_key"] = aes.generate_key(bits).hex().upper()
-        key_hex = st.text_input(f"AES-{bits} Key ({bits // 4} hex)", value=st.session_state["aes_key"], key="aes_key_in")
+            fresh_key = aes.random_bytes(32).hex().upper()
+            st.session_state["aes_key"] = fresh_key
+            st.session_state["aes_key_in"] = fresh_key
+            st.session_state["aes_dec_key"] = fresh_key
+            st.session_state["aes_blk_key"] = fresh_key
+        key_hex = st.text_input("AES-256 Key (64 hex / 32 bytes)", key="aes_key_in")
         msg = st.text_area("Plaintext", "Authenticated AES-GCM test", key="aes_msg")
         if st.button("Run AES-GCM Encrypt", key="aes_btn"):
             try:
@@ -132,7 +135,7 @@ with tabs[2]:
                 ok_text = aes.gcm_decrypt(k, nonce, out).decode("utf-8")
 
                 try:
-                    aes.gcm_decrypt(aes.generate_key(bits), nonce, out)
+                    aes.gcm_decrypt(aes.random_bytes(32), nonce, out)
                     wrong_msg = "unexpected success"
                 except ValueError as e:
                     wrong_msg = f"rejected ({e})"
@@ -145,7 +148,7 @@ with tabs[2]:
                     tamper_msg = f"rejected ({e})"
 
                 st.code(
-                    f"Key ({bits}-bit):  {k.hex().upper()}\n"
+                    f"Key (256-bit):   {k.hex().upper()}\n"
                     f"Nonce (12B hex): {nonce.hex().upper()}\n"
                     f"Ciphertext:      {ct.hex().upper()}\n"
                     f"Auth Tag (16B):  {tag.hex().upper()}\n"
@@ -156,8 +159,8 @@ with tabs[2]:
                 )
             except Exception as e:
                 st.error(str(e))
-    else:
-        key_hex = st.text_input(f"AES-{bits} Key ({bits // 4} hex)", value=st.session_state["aes_key"], key="aes_dec_key")
+    elif aes_act == "decrypt":
+        key_hex = st.text_input("AES-256 Key (64 hex / 32 bytes)", key="aes_dec_key")
         nonce_hex = st.text_input("Nonce (24 hex / 12 bytes)", "", key="aes_dec_nonce")
         ct_hex = st.text_area("Ciphertext+Tag (hex)", "", key="aes_dec_ct")
         if st.button("Run AES-GCM Decrypt", key="aes_dec_btn"):
@@ -167,6 +170,22 @@ with tabs[2]:
                 data_in = bytes.fromhex(ct_hex.strip())
                 plain = aes.gcm_decrypt(k, nonce, data_in).decode("utf-8")
                 st.code(f"Recovered Plaintext: {plain}")
+            except Exception as e:
+                st.error(str(e))
+    else:
+        key_hex = st.text_input("AES-256 Key (64 hex / 32 bytes)", key="aes_blk_key")
+        blk_hex = st.text_input("Block (32 hex / 16 bytes)", "00112233445566778899AABBCCDDEEFF", key="aes_blk_in")
+        if st.button("Run AES-256 Block Encrypt", key="aes_blk_btn"):
+            try:
+                k = bytes.fromhex(key_hex.strip())
+                blk = bytes.fromhex(blk_hex.strip())
+                words = aes.key_expansion(k)
+                ct_blk = aes.encrypt_block(blk, words)
+                st.code(
+                    f"Key (256-bit):   {k.hex().upper()}\n"
+                    f"Plaintext (16B): {blk.hex().upper()}\n"
+                    f"Ciphertext (16B):{ct_blk.hex().upper()}"
+                )
             except Exception as e:
                 st.error(str(e))
 
@@ -217,7 +236,7 @@ with tabs[4]:
             data_bytes = msg.encode("utf-8")
             if not data_bytes:
                 raise ValueError("Data is required.")
-            aes_key = aes.generate_key(256)
+            aes_key = aes.random_bytes(32)
             nonce = aes.random_bytes(12)
             ct = aes.gcm_encrypt(aes_key, nonce, data_bytes)
             wrapped = rsa.oaep_encrypt(kp, aes_key)
@@ -316,3 +335,32 @@ with tabs[6]:
                 st.error(f"Rejected out-of-sync code at counter {int(counter) + 5}: {res['reason']}")
     except Exception as e:
         st.error(str(e))
+
+# 8. Cryptographically Secure Random Number Generator (CSPRNG)
+with tabs[7]:
+    c1, c2 = st.columns(2)
+    n_bytes = c1.number_input("Random Bytes", min_value=1, max_value=256, value=32, step=1, key="csprng_bytes")
+    pw_len = c2.number_input("Password Length", min_value=8, max_value=64, value=16, step=1, key="csprng_pw_len")
+    c3, c4 = st.columns(2)
+    r_min = c3.number_input("Integer Min", value=1, step=1, key="csprng_min")
+    r_max = c4.number_input("Integer Max", value=1000000, step=1, key="csprng_max")
+
+    if st.button("Generate CSPRNG", key="csprng_btn"):
+        try:
+            b1 = csprng.random_bytes(int(n_bytes))
+            b2 = csprng.random_bytes(int(n_bytes))
+            stats = csprng.bit_balance(b1)
+            tok = csprng.random_urlsafe(int(n_bytes))
+            val = csprng.random_int(int(r_min), int(r_max))
+            pw = csprng.random_password(int(pw_len))
+            st.code(
+                f"Bytes 1 ({int(n_bytes)}B hex): {b1.hex().upper()}\n"
+                f"Bytes 2 ({int(n_bytes)}B hex): {b2.hex().upper()}\n"
+                f"Independent samples: {'distinct' if b1 != b2 else 'equal'}\n"
+                f"Bit balance (Sample 1): 0s={stats['zeros']}, 1s={stats['ones']} ({stats['one_ratio']:.2%} ones)\n"
+                f"URL-safe token:  {tok}\n"
+                f"Random integer:  {val} (in [{int(r_min)}, {int(r_max)}])\n"
+                f"Random password: {pw}"
+            )
+        except Exception as e:
+            st.error(str(e))

@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from data import aes, classical, des, hashing, otp, rsa
+from data import aes, classical, csprng, des, hashing, otp, rsa
 
 
 def test_classical_ciphers():
@@ -38,18 +38,21 @@ def test_des():
     assert des.des_decrypt_text(ct_text, des.DES_TEST["key"]) == "Arbitrary length DES message!"
 
 
-def test_aes_gcm_all_key_sizes_and_failures():
-    for bits in (128, 192, 256):
-        key = aes.generate_key(bits)
-        nonce = aes.random_bytes(12)
-        ct = aes.gcm_encrypt(key, nonce, b"AES-GCM test")
-        assert aes.gcm_decrypt(key, nonce, ct) == b"AES-GCM test"
+def test_aes_gcm_and_failures():
+    words = aes.key_expansion(bytes(range(32)))
+    ct_block = aes.encrypt_block(bytes.fromhex("00112233445566778899AABBCCDDEEFF"), words)
+    assert ct_block.hex().upper() == "8EA2B7CA516745BFEAFC49904B496089"
 
-        with pytest.raises(ValueError):
-            aes.gcm_decrypt(aes.generate_key(bits), nonce, ct)
-        tampered = bytes([ct[0] ^ 1]) + ct[1:]
-        with pytest.raises(ValueError):
-            aes.gcm_decrypt(key, nonce, tampered)
+    key = aes.random_bytes(32)
+    nonce = aes.random_bytes(12)
+    ct = aes.gcm_encrypt(key, nonce, b"AES-GCM test")
+    assert aes.gcm_decrypt(key, nonce, ct) == b"AES-GCM test"
+
+    with pytest.raises(ValueError):
+        aes.gcm_decrypt(aes.random_bytes(32), nonce, ct)
+    tampered = bytes([ct[0] ^ 1]) + ct[1:]
+    with pytest.raises(ValueError):
+        aes.gcm_decrypt(key, nonce, tampered)
 
 
 def test_rsa_and_hybrid():
@@ -61,7 +64,7 @@ def test_rsa_and_hybrid():
     with pytest.raises(rsa.RsaError):
         rsa.oaep_encrypt(kp, b"A" * 200)
 
-    aes_key = aes.generate_key(256)
+    aes_key = aes.random_bytes(32)
     nonce = aes.random_bytes(12)
     payload = b"Long hybrid payload " * 10
     ct_data = aes.gcm_encrypt(aes_key, nonce, payload)
@@ -94,3 +97,26 @@ def test_hash_hmac_and_otp():
     assert otp.verify_totp(secret, "000001" if tcode == "000000" else "000000", now)["valid"] is False
     expired = otp.totp(secret, now - 5 * otp.TOTP_STEP)
     assert otp.verify_totp(secret, expired, now)["valid"] is False
+
+
+def test_csprng():
+    b1 = csprng.random_bytes(32)
+    b2 = csprng.random_bytes(32)
+    assert len(b1) == 32 and len(b2) == 32 and b1 != b2
+    assert len(csprng.random_hex(16)) == 32
+    assert len(csprng.random_urlsafe(16)) > 0
+
+    for _ in range(20):
+        v = csprng.random_int(10, 20)
+        assert 10 <= v <= 20
+
+    pw = csprng.random_password(24)
+    assert len(pw) == 24
+
+    stats = csprng.bit_balance(b1)
+    assert stats["zeros"] + stats["ones"] == 256
+
+    with pytest.raises(ValueError):
+        csprng.random_bytes(0)
+    with pytest.raises(ValueError):
+        csprng.random_int(20, 10)
