@@ -13,11 +13,6 @@ def random_bytes(num_bytes: int) -> bytes:
     return secrets.token_bytes(num_bytes)
 
 
-def random_hex(num_bytes: int) -> str:
-    """Return `num_bytes` cryptographically secure random bytes as uppercase hex."""
-    return random_bytes(num_bytes).hex().upper()
-
-
 def random_urlsafe(num_bytes: int) -> str:
     """Return a URL-safe base64-encoded CSPRNG token from `num_bytes` random bytes."""
     if not isinstance(num_bytes, int) or num_bytes < 1 or num_bytes > 4096:

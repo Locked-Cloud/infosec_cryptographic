@@ -35,11 +35,6 @@ SBOX = [
 RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40]
 
 
-# ==================================================================
-# GF(2^8) arithmetic - MixColumns multiplies bytes in a field where
-# addition is XOR and there are no carries. xtime doubles a byte:
-# shift left one bit, and if bit 8 fell off, wrap it back with 0x1B.
-# ==================================================================
 
 def xtime(a):
     a = a << 1

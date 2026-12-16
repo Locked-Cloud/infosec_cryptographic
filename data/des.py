@@ -228,22 +228,6 @@ def des_decrypt_block_hex(ciphertext_hex, key_hex, collect_trace=False):
     return res
 
 
-def text_to_hex_block(text):
-    """Convert an ASCII/UTF-8 string to one 64-bit hex block (up to 8 bytes, padded with spaces)."""
-    data = str(text).encode("utf-8")
-    if len(data) > 8:
-        raise ValueError("DES encrypts 8 bytes at a time - provide at most 8 characters.")
-    block = bytearray(b" " * 8)  # pad with spaces
-    block[: len(data)] = data
-    return block.hex().upper()
-
-
-def hex_block_to_text(hex_str):
-    """Convert a 64-bit hex block back to text (trim padding spaces)."""
-    data = bytes.fromhex(hex_str)
-    return data.decode("utf-8").rstrip(" ")
-
-
 def des_encrypt_text(text, key_hex):
     """Encrypt arbitrary-length UTF-8 text using 8-byte DES blocks with PKCS#7 padding."""
     raw = str(text).encode("utf-8")

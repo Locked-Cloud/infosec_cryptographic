@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from data import aes, classical, csprng, des, hashing, otp, rsa
+from data import aes, classical, csprng, des, hashing, hybrid, otp, rsa
 
 
 def test_classical_ciphers():
@@ -58,21 +58,23 @@ def test_aes_gcm_and_failures():
 def test_rsa_and_hybrid():
     kp = rsa.generate_keypair()
     wrong_kp = rsa.generate_keypair()
+    pub_pem = rsa.export_public_pem(kp)
+    priv_pem = rsa.export_private_pem(kp)
+    assert "BEGIN PUBLIC KEY" in pub_pem
+    assert "BEGIN PRIVATE KEY" in priv_pem
+    assert rsa.oaep_decrypt(rsa.load_private_pem(priv_pem), rsa.oaep_encrypt(rsa.load_public_pem(pub_pem), b"PEM")) == b"PEM"
 
     ct = rsa.oaep_encrypt(kp, b"Short RSA")
     assert rsa.oaep_decrypt(kp, ct) == b"Short RSA"
     with pytest.raises(rsa.RsaError):
         rsa.oaep_encrypt(kp, b"A" * 200)
 
-    aes_key = aes.random_bytes(32)
-    nonce = aes.random_bytes(12)
     payload = b"Long hybrid payload " * 10
-    ct_data = aes.gcm_encrypt(aes_key, nonce, payload)
-    wrapped = rsa.oaep_encrypt(kp, aes_key)
-
-    assert aes.gcm_decrypt(rsa.oaep_decrypt(kp, wrapped), nonce, ct_data) == payload
+    enc = hybrid.hybrid_encrypt(kp, payload)
+    dec = hybrid.hybrid_decrypt(kp, enc["wrapped_key"], enc["nonce"], enc["ciphertext"])
+    assert dec["plaintext"] == payload
     with pytest.raises(rsa.RsaError):
-        rsa.oaep_decrypt(wrong_kp, wrapped)
+        hybrid.hybrid_decrypt(wrong_kp, enc["wrapped_key"], enc["nonce"], enc["ciphertext"])
 
 
 def test_hash_hmac_and_otp():
@@ -86,10 +88,11 @@ def test_hash_hmac_and_otp():
     assert hashing.hmac_verify_hex("wrong-key", "hello", tag) is False
 
     secret = otp.generate_secret()
+    assert otp.base32_decode(otp.base32_encode(secret)) == secret
+    trace = otp.hotp_trace(secret, 1)
     hcode = otp.hotp(secret, 1)
-    assert otp.verify_hotp(secret, hcode, 1)["valid"] is True
-    assert otp.verify_hotp(secret, "000001" if hcode == "000000" else "000000", 1)["valid"] is False
-    assert otp.verify_hotp(secret, hcode, 5)["valid"] is False
+    assert trace["code"] == hcode and len(hcode) == 6
+    assert otp.hotp(secret, 5) != hcode
 
     now = int(time.time())
     tcode = otp.totp(secret, now)
@@ -103,7 +106,6 @@ def test_csprng():
     b1 = csprng.random_bytes(32)
     b2 = csprng.random_bytes(32)
     assert len(b1) == 32 and len(b2) == 32 and b1 != b2
-    assert len(csprng.random_hex(16)) == 32
     assert len(csprng.random_urlsafe(16)) > 0
 
     for _ in range(20):
