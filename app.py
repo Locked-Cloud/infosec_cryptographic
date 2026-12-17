@@ -17,7 +17,6 @@ tabs = st.tabs([
     "CSPRNG",
 ])
 
-# 1. Classical Ciphers (Manual: Caesar, Monoalphabetic, Playfair, Transposition)
 with tabs[0]:
     cipher = st.selectbox("Cipher", ["caesar", "mono", "playfair", "transp"], key="cl_cipher")
     if st.session_state.get("cl_cipher_prev") != cipher:
@@ -93,7 +92,6 @@ def _format_des_rounds(rounds):
     return "\n".join(lines)
 
 
-# 2. DES (Educational Only — arbitrary-length text or 16-hex block)
 with tabs[1]:
     action = st.radio("Action", ["encrypt", "decrypt"], horizontal=True, key="des_act")
     text = st.text_input("Plaintext (any text or 16 hex) / Ciphertext (hex)", "Educational DES Test", key="des_text")
@@ -149,7 +147,6 @@ def _rsa_keys():
 
 
 def _render_hybrid(prefix: str):
-    """Render Hybrid Encryption (AES-256-GCM + RSA-OAEP) inside AES or RSA tabs."""
     hyb_act = st.radio("Hybrid Action", ["encrypt", "decrypt"], horizontal=True, key=f"{prefix}_hyb_act")
     if hyb_act == "encrypt":
         msg = st.text_area("Data (any length)", "Hybrid encryption test payload " * 3, key=f"{prefix}_hyb_msg")
@@ -219,7 +216,6 @@ def _render_hybrid(prefix: str):
                 st.error(str(e))
 
 
-# 3. AES-256-GCM (Manual Pure-Python AES-256)
 with tabs[2]:
     aes_act = st.radio("Action", ["encrypt", "decrypt"], horizontal=True, key="aes_act")
 
@@ -243,7 +239,7 @@ with tabs[2]:
                 if not data_bytes:
                     raise ValueError("Plaintext is required.")
                 k = bytes.fromhex(key_hex.strip())
-                nonce = aes.random_bytes(12)  # fresh 96-bit nonce per encryption
+                nonce = aes.random_bytes(12)
                 out = aes.gcm_encrypt(k, nonce, data_bytes)
                 ct, tag = out[:-16], out[-16:]
                 ok_text = aes.gcm_decrypt(k, nonce, out).decode("utf-8")
@@ -288,7 +284,6 @@ with tabs[2]:
                 st.error(str(e))
 
 
-# 4. RSA-OAEP (Established Library)
 with tabs[3]:
     if st.button("Generate New RSA Keypair", key="rsa_new_keys"):
         new_kp = rsa.generate_keypair()
@@ -350,11 +345,9 @@ with tabs[3]:
             except Exception as e:
                 st.error(str(e))
 
-# 5. Hybrid Encryption (AES-256-GCM + RSA-OAEP)
 with tabs[4]:
     _render_hybrid("hyb")
 
-# 6. SHA-256 & HMAC
 with tabs[5]:
     msg_a = st.text_input("Input A", "Security of Information Systems", key="hash_a")
     msg_b = st.text_input("Input B (compare SHA-256)", "security of Information Systems", key="hash_b")
@@ -384,7 +377,6 @@ with tabs[5]:
         except Exception as e:
             st.error(str(e))
 
-# 7. OTP (Interactive HOTP & TOTP Verification)
 with tabs[6]:
     st.session_state.setdefault("otp_sec_in", otp.base32_encode(otp.generate_secret()))
     if st.button("New Test Secret", key="otp_new_sec"):
@@ -443,7 +435,6 @@ with tabs[6]:
     except Exception as e:
         st.error(str(e))
 
-# 8. Cryptographically Secure Random Number Generator (CSPRNG)
 with tabs[7]:
     c1, c2 = st.columns(2)
     n_bytes = c1.number_input("Random Bytes", min_value=1, max_value=256, value=32, step=1, key="csprng_bytes")

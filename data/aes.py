@@ -1,15 +1,5 @@
-# -*- coding: utf-8 -*-
-# AES-256-GCM written by hand, the same way as the other ciphers in this
-# project: the standard tables are written out and every step is a small
-# visible function. GCM decryption runs the cipher forward only - the tag
-# check protects the data and the counters rebuild the same keystream.
-
 import secrets
 
-# ==================================================================
-# The S-box: every byte is replaced through this fixed table.
-# 256 values, 16 rows x 16 columns: the byte 0xAB reads row A, column B.
-# ==================================================================
 
 SBOX = [
     0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
@@ -30,10 +20,7 @@ SBOX = [
     0x8C, 0xA1, 0x89, 0x0D, 0xBF, 0xE6, 0x42, 0x68, 0x41, 0x99, 0x2D, 0x0F, 0xB0, 0x54, 0xBB, 0x16,
 ]
 
-# round constants for the key expansion, one per new key word group
-# (AES-256 adds a constant every 4th word, so 7 are enough for 14 rounds)
 RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40]
-
 
 
 def xtime(a):
@@ -44,7 +31,6 @@ def xtime(a):
 
 
 def gmul(a, b):
-    # schoolbook multiplication: XOR a into the result for every set bit of b
     result = 0
     for _ in range(8):
         if b & 1:
@@ -53,15 +39,6 @@ def gmul(a, b):
         b >>= 1
     return result
 
-
-# ==================================================================
-# Key expansion - the 32-byte key grows into 60 words of 4 bytes.
-# The first 8 words are the key itself. Every new word is the previous
-# word XORed with the word 8 positions back; every 4th word is first
-# rotated and substituted through the S-box (AES-256 substitutes an
-# extra word at every 8th+4 position), every 8th word also mixes in
-# a round constant. 4 words per round -> 14 rounds plus the first XOR.
-# ==================================================================
 
 def key_expansion(key):
     if len(key) != 32:
@@ -74,13 +51,11 @@ def key_expansion(key):
     for i in range(8, 60):
         temp = list(words[i - 1])
         if i % 8 == 0:
-            # rotate the word one byte to the left, then substitute every byte
             temp = temp[1:] + temp[:1]
             temp = [SBOX[b] for b in temp]
             temp[0] ^= RCON[rcon_i]
             rcon_i += 1
         elif i % 8 == 4:
-            # AES-256 only: an extra substitution without the rotation
             temp = [SBOX[b] for b in temp]
         new_word = []
         for a, b in zip(words[i - 8], temp):
@@ -89,18 +64,12 @@ def key_expansion(key):
     return words
 
 
-# ==================================================================
-# The four steps of one AES round, working on the 16-byte state.
-# The state is stored column by column: state[4*c + r] is row r of column c.
-# ==================================================================
-
 def sub_bytes(state):
     for i in range(16):
         state[i] = SBOX[state[i]]
 
 
 def shift_rows(state):
-    # row r of the state slides left by r places
     old = state[:]
     for c in range(4):
         for r in range(4):
@@ -108,7 +77,6 @@ def shift_rows(state):
 
 
 def mix_columns(state):
-    # every column is multiplied by the fixed circulating matrix 2,3,1,1
     for c in range(4):
         col = state[4 * c:4 * c + 4]
         state[4 * c + 0] = gmul(col[0], 2) ^ gmul(col[1], 3) ^ col[2] ^ col[3]
@@ -118,16 +86,12 @@ def mix_columns(state):
 
 
 def add_round_key(state, rnd, words):
-    # XOR the state with the 4 key words of this round
     for c in range(4):
         for r in range(4):
             state[4 * c + r] ^= words[4 * rnd + c][r]
 
 
 def encrypt_block(block, words):
-    # one 16-byte block: AddRoundKey, then 13 full rounds
-    # (SubBytes, ShiftRows, MixColumns, AddRoundKey), then a final round
-    # without MixColumns
     if len(block) != 16:
         raise ValueError("AES block must be 16 bytes.")
     state = list(block)
@@ -143,19 +107,7 @@ def encrypt_block(block, words):
     return bytes(state)
 
 
-# ==================================================================
-# GCM mode.
-# Encryption = CTR mode: AES encrypts counter blocks (J0+1, J0+2, ...)
-# and the keystream is XORed with the data, so the cipher only ever
-# runs forward. Authentication = GHASH: every block is XORed into an
-# accumulator and multiplied by H (= the encryption of the all-zero
-# block) in GF(2^128). The tag = GHASH result XOR encryption of J0,
-# so flipping any bit of the ciphertext breaks the tag.
-# ==================================================================
-
 def gf128_mult(x, y):
-    # z accumulates v whenever the matching bit of y is 1; v shifts right
-    # one bit each step and wraps with R = 0xE1 followed by 120 zero bits
     r = 0xE1 << 120
     z = 0
     v = x
@@ -175,14 +127,12 @@ def ghash(h, aad, ct):
         for i in range(0, len(data), 16):
             block = int.from_bytes(data[i:i + 16].ljust(16, b"\x00"), "big")
             y = gf128_mult(y ^ block, h)
-    # the last block carries the bit lengths of the two inputs
     len_block = ((len(aad) * 8) << 64) | (len(ct) * 8)
     y = gf128_mult(y ^ len_block, h)
     return y
 
 
 def inc32(counter):
-    # only the lowest 32 bits of the counter block increment
     return (counter & ~0xFFFFFFFF) | ((counter + 1) & 0xFFFFFFFF)
 
 
@@ -205,7 +155,6 @@ def gcm_encrypt(key, nonce, plaintext, aad=b""):
         raise ValueError("AES-256 key must be 32 bytes.")
     words = key_expansion(key)
     h = int.from_bytes(encrypt_block(b"\x00" * 16, words), "big")
-    # J0 = the nonce followed by a 1 in the last 32 bits
     j0 = (int.from_bytes(nonce, "big") << 32) | 1
     ct = ctr_xor(words, j0, plaintext)
     s = ghash(h, aad, ct)
@@ -215,7 +164,6 @@ def gcm_encrypt(key, nonce, plaintext, aad=b""):
 
 
 def gcm_decrypt(key, nonce, data, aad=b""):
-    # data = ciphertext with the 16-byte tag at the end
     if len(key) != 32:
         raise ValueError("AES-256 key must be 32 bytes.")
     if len(data) < 16:
@@ -229,7 +177,6 @@ def gcm_decrypt(key, nonce, data, aad=b""):
     expected = (tag_base ^ s).to_bytes(16, "big")
     if expected != tag:
         raise ValueError("GCM tag mismatch")
-    # tag ok -> the ciphertext is authentic, rebuild the keystream
     return ctr_xor(words, j0, ct)
 
 
@@ -238,7 +185,6 @@ def random_bytes(n):
 
 
 if __name__ == "__main__":
-    # quick check: the published AES-256 single block example
     words = key_expansion(bytes(range(32)))
     ct = encrypt_block(bytes.fromhex("00112233445566778899AABBCCDDEEFF"), words)
     print(f"AES-256 single block: {ct.hex().upper()}")

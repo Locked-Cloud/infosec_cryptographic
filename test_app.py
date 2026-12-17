@@ -1,5 +1,3 @@
-"""Automated tests covering all PDF requirements and failure cases."""
-
 import time
 
 import pytest
@@ -8,21 +6,17 @@ from data import aes, classical, csprng, des, hashing, hybrid, otp, rsa
 
 
 def test_classical_ciphers():
-    # Caesar (2 examples)
     assert classical.caesar_decrypt(classical.caesar_encrypt("Hello!", 3), 3) == "Hello!"
     assert classical.caesar_decrypt(classical.caesar_encrypt("Security 101", 10), 10) == "Security 101"
 
-    # Monoalphabetic (2 examples)
     k1 = classical.generate_mono_key()
     assert classical.mono_decrypt(classical.mono_encrypt("Attack!", k1), k1) == "Attack!"
     k2 = classical.generate_mono_key()
     assert classical.mono_decrypt(classical.mono_encrypt("Crypto Demo", k2), k2) == "Crypto Demo"
 
-    # Playfair (2 examples)
     assert classical.playfair_decrypt(classical.playfair_encrypt("BALLOON", "MONARCHY"), "MONARCHY") == "BALXLOON"
     assert classical.playfair_decrypt(classical.playfair_encrypt("JAZZ", "KEYWORD"), "KEYWORD") == "IAZXZX"
 
-    # Transposition (2 examples)
     tr1 = classical.transposition_encrypt("WE ARE DISCOVERED", "ZEBRAS")
     assert classical.transposition_decrypt(tr1["cipher"], "ZEBRAS") == "WEAREDISCOVERED"
     tr2 = classical.transposition_encrypt("CRYPTOGRAPHY", "KEY")

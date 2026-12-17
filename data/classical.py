@@ -1,14 +1,9 @@
-# -*- coding: utf-8 -*-
-# Classical ciphers implemented manually (no cryptographic library).
-
 import random
 import string
 
 ALPHABET = string.ascii_uppercase
-PF_ALPHABET = "ABCDEFGHIKLMNOPQRSTUVWXYZ"  # I and J merged
+PF_ALPHABET = "ABCDEFGHIKLMNOPQRSTUVWXYZ"
 
-
-# --- 1. Caesar ---
 
 def caesar_encrypt(text, shift):
     k = ((int(shift) % 26) + 26) % 26
@@ -26,8 +21,6 @@ def caesar_encrypt(text, shift):
 def caesar_decrypt(text, shift):
     return caesar_encrypt(text, -int(shift))
 
-
-# --- 2. Monoalphabetic ---
 
 def generate_mono_key():
     letters = list(ALPHABET)
@@ -53,8 +46,6 @@ def mono_decrypt(ciphertext, key):
     table = str.maketrans(key + key.lower(), ALPHABET + ALPHABET.lower())
     return str(ciphertext).translate(table)
 
-
-# --- 3. Playfair ---
 
 def playfair_normalize(text):
     return "".join(c for c in str(text).upper().replace("J", "I") if "A" <= c <= "Z")
@@ -125,8 +116,6 @@ def playfair_decrypt(ciphertext, key):
     square = playfair_square(key)
     return "".join(_process_pair(clean[i:i + 2], square, "decrypt") for i in range(0, len(clean), 2))
 
-
-# --- 4. Columnar Transposition ---
 
 def transposition_normalize(text):
     return "".join(c for c in str(text).upper() if "A" <= c <= "Z")

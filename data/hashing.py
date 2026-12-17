@@ -8,7 +8,6 @@ def sha256_hex(message):
 
 
 def hex_bit_diff(a, b):
-    """Count differing bits between two equal-length hex strings."""
     if len(a) != len(b):
         raise ValueError("Hashes differ in length.")
     diff = 0

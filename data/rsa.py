@@ -1,5 +1,3 @@
-# RSA-OAEP using the established `cryptography` library.
-
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
@@ -9,7 +7,6 @@ _OAEP = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(
 
 class RsaError(ValueError):
     pass
-
 
 
 def generate_keypair(key_size=KEY_BITS):

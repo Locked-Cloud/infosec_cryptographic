@@ -1,15 +1,10 @@
-# HOTP and TOTP one-time passwords. The HMAC-SHA-1 step comes from Python's
-# standard "hmac" module; the dynamic truncation and the Base32 encoding are
-# written out step by step below. Secrets are generated at runtime as test
-# data only, never stored or hardcoded.
-
 import hashlib
 import hmac
 import re
 import secrets
 
 B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-TOTP_STEP = 30  # seconds, standard TOTP time step
+TOTP_STEP = 30
 
 
 def base32_encode(data):
@@ -48,8 +43,6 @@ def generate_secret(num_bytes=20):
 
 
 def hotp_trace(secret_bytes, counter, digits=6):
-    """RFC 4226 HOTP: dynamic truncation of HMAC-SHA-1 over an 8-byte big-endian counter.
-    Returns every intermediate value so the UI can print each step."""
     msg = int(counter).to_bytes(8, "big")
     mac = hmac.new(secret_bytes, msg, hashlib.sha1).digest()
     offset = mac[-1] & 0x0F
@@ -74,13 +67,10 @@ def hotp(secret_bytes, counter, digits=6):
 
 
 def totp(secret_bytes, unix_time_seconds, digits=6, step=TOTP_STEP):
-    """RFC 6238 TOTP: HOTP over floor(unixTime / 30)."""
     return hotp(secret_bytes, int(unix_time_seconds) // step, digits)
 
 
 def verify_totp(secret_bytes, code, now_sec, window=1, digits=6, step=TOTP_STEP):
-    """Verify a TOTP code with a +-window tolerance (default 1 step = 30s each side).
-    Returns the matched offset in steps, or a (False, reason) pair."""
     clean = re.sub(r"\s+", "", str(code or ""))
     if not re.fullmatch(r"\d+", clean):
         return {"valid": False, "reason": "invalid-format"}

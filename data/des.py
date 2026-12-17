@@ -1,5 +1,4 @@
 import re
-# DES standard tables. Bit positions are numbered from 1, starting at the leftmost bit.
 IP = [
     58, 50, 42, 34, 26, 18, 10, 2,
     60, 52, 44, 36, 28, 20, 12, 4,
@@ -193,7 +192,7 @@ def des_block(block, round_keys, collect_trace=False):
             })
         l = new_l
         r = new_r
-    preoutput = (r << 32) | l  # final swap of halves
+    preoutput = (r << 32) | l
     result = permute(preoutput, FP, 64)
     return {
         "result": result,
@@ -229,7 +228,6 @@ def des_decrypt_block_hex(ciphertext_hex, key_hex, collect_trace=False):
 
 
 def des_encrypt_text(text, key_hex):
-    """Encrypt arbitrary-length UTF-8 text using 8-byte DES blocks with PKCS#7 padding."""
     raw = str(text).encode("utf-8")
     if not raw:
         raise ValueError("Plaintext cannot be empty.")
@@ -245,7 +243,6 @@ def des_encrypt_text(text, key_hex):
 
 
 def des_decrypt_text(ciphertext_hex, key_hex):
-    """Decrypt multi-block DES hex ciphertext and remove PKCS#7 padding."""
     clean = re.sub(r"\s+", "", str(ciphertext_hex or ""))
     if not clean or len(clean) % 16 != 0 or not re.fullmatch(r"[0-9a-fA-F]+", clean):
         raise ValueError("DES ciphertext must be a non-empty multiple of 16 hex digits.")
